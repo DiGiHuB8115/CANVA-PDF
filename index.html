@@ -1,0 +1,3864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DiGi HuB PRO" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <title>DiGi HuB PDF Editor PRO v5.7 — Dynamic Paper Screen &amp; 3D Sculpted Icons</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800;900&family=Noto+Sans+Malayalam:wght@400;600;700&family=Manjari:wght@400;700&family=Gayathri:wght@400;700&family=Chilanka&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --bg-radial-1: rgba(56, 189, 248, 0.22);
+      --bg-radial-2: rgba(168, 85, 247, 0.20);
+      --bg-radial-3: rgba(16, 185, 129, 0.14);
+      --panel-bg: rgba(15, 23, 42, 0.90);
+      --topbar-bg: rgba(15, 23, 42, 0.88);
+      --stage-bg: rgba(255, 255, 255, 0.04);
+      --card-bg: rgba(15, 23, 42, 0.96);
+      --input-bg: rgba(7, 11, 20, 0.92);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --paper-sheet-bg: #ffffff;
+      --paper-sheet-text: #0f172a;
+      --gold-grad: linear-gradient(135deg, #fef08a, #f59e0b, #b45309);
+    }
+
+    body.light-theme {
+      --bg-dark: #e8eef5;
+      --bg-radial-1: rgba(14, 165, 233, 0.14);
+      --bg-radial-2: rgba(16, 185, 129, 0.14);
+      --bg-radial-3: rgba(99, 102, 241, 0.10);
+      --panel-bg: rgba(255, 255, 255, 0.95);
+      --topbar-bg: rgba(255, 255, 255, 0.94);
+      --stage-bg: rgba(241, 245, 249, 0.88);
+      --card-bg: rgba(255, 255, 255, 0.99);
+      --input-bg: #f8fafc;
+      --glass-border: rgba(15, 23, 42, 0.15);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', 'Noto Sans Malayalam', sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 12% 18%, var(--bg-radial-1), transparent 44%),
+        radial-gradient(circle at 88% 82%, var(--bg-radial-2), transparent 44%),
+        radial-gradient(circle at 50% 50%, var(--bg-radial-3), transparent 58%);
+      color: var(--text-main);
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* ================= DESKTOP FULLSCREEN SPLIT LAYOUT (1920x1080) ================= */
+    .app-shell {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Left Premiere-style Dock */
+    .dock-bar {
+      width: 280px;
+      height: 100vh;
+      background: var(--panel-bg);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-right: 1px solid var(--glass-border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 14px;
+      gap: 12px;
+      z-index: 20;
+      flex-shrink: 0;
+      transition: width 0.25s ease, padding 0.25s ease;
+    }
+
+    body.desktop-canvas-expanded .dock-bar {
+      width: 0;
+      padding: 0;
+      overflow: hidden;
+      border: none;
+    }
+
+    /* DiGi HuB Brand Logo Block (5s Long-Press to Upload Logo) */
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 8px 8px 12px;
+      border-bottom: 1px solid var(--glass-border);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      position: relative;
+      border-radius: 12px;
+      transition: background 0.2s;
+    }
+
+    .brand-header.pressing {
+      background: rgba(245, 158, 11, 0.16);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.5);
+    }
+
+    .digi-emblem {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #10b981, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 14px rgba(16, 185, 129, 0.42), inset 0 1px 1px rgba(255,255,255,0.45);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .digi-emblem img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .brand-text-wrap {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .brand-name-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 3px;
+    }
+
+    .brand-digi {
+      font-size: 1.34rem;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-hub {
+      font-size: 1.34rem;
+      font-weight: 900;
+      color: var(--text-main);
+    }
+
+    .pro-tm-gold {
+      font-size: 0.64rem;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      background: var(--gold-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 1px 3px rgba(245, 158, 11, 0.6));
+      margin-top: -1px;
+      text-transform: uppercase;
+    }
+
+    .brand-sub-ver {
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+      margin-top: 2px;
+    }
+
+    /* 3D Glossy Raised Tab Buttons */
+    .tab-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .tab-btn-3d {
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 16px;
+      padding: 13px 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      backdrop-filter: blur(18px);
+      transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      overflow: hidden;
+      min-height: 58px;
+    }
+
+    .tab-btn-3d .tab-icon {
+      font-size: 1.52rem;
+      line-height: 1;
+      transform: translateY(-1px);
+      filter: drop-shadow(0 3px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 6px rgba(255,255,255,0.22));
+    }
+
+    .tab-btn-3d .tab-label {
+      font-size: 0.92rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow:
+        0 1px 0 #cbd5e1,
+        0 2px 0 rgba(15,23,42,0.75),
+        0 3px 0 rgba(0,0,0,0.65),
+        0 6px 12px rgba(0,0,0,0.65);
+    }
+
+    .tab-btn-3d .tab-sub {
+      display: block;
+      font-size: 0.67rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.9);
+      text-transform: none;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+      margin-top: 2px;
+    }
+
+    .t-cyan {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.62), rgba(37, 99, 235, 0.45));
+      box-shadow: 0 5px 0 rgba(3, 105, 161, 0.78), 0 8px 18px rgba(14, 165, 233, 0.28);
+    }
+    .t-indigo {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.65), rgba(79, 70, 229, 0.52));
+      box-shadow: 0 5px 0 rgba(55, 48, 163, 0.8), 0 8px 18px rgba(79, 70, 229, 0.32);
+    }
+    .t-purple {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.62), rgba(99, 102, 241, 0.45));
+      box-shadow: 0 5px 0 rgba(107, 33, 168, 0.78), 0 8px 18px rgba(168, 85, 247, 0.28);
+    }
+    .t-emerald {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.62), rgba(5, 150, 105, 0.45));
+      box-shadow: 0 5px 0 rgba(6, 95, 70, 0.78), 0 8px 18px rgba(16, 185, 129, 0.28);
+    }
+    .t-amber {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.62), rgba(234, 88, 12, 0.45));
+      box-shadow: 0 5px 0 rgba(154, 52, 18, 0.78), 0 8px 18px rgba(245, 158, 11, 0.28);
+    }
+    .t-rose {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.62), rgba(219, 39, 119, 0.45));
+      box-shadow: 0 5px 0 rgba(159, 18, 57, 0.78), 0 8px 18px rgba(244, 63, 94, 0.28);
+    }
+
+    .tab-btn-3d:hover {
+      transform: translateY(-2px);
+      border-color: #ffffff;
+    }
+
+    .tab-btn-3d.active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(255, 255, 255, 0.45), 0 0 22px rgba(56, 189, 248, 0.6);
+      border-color: #38bdf8;
+    }
+
+    /* Main Right Monitor + Inspector */
+    .stage-wrapper {
+      flex: 1;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    /* Top Control Bar */
+    .top-bar {
+      min-height: 74px;
+      padding: 8px 16px;
+      background: var(--topbar-bg);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 60;
+    }
+
+    .header-left-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .topbar-mini-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.4), inset 0 1px 1px rgba(255,255,255,0.45);
+      flex-shrink: 0;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .topbar-mini-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .main-app-heading {
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+      font-size: 1.12rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .heading-digi {
+      background: linear-gradient(90deg, #10b981, #0ea5e9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 900;
+    }
+
+    .heading-rest {
+      color: var(--text-main);
+    }
+
+    .heading-pro-sup {
+      font-size: 0.65rem;
+      font-weight: 900;
+      background: var(--gold-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 1px 3px rgba(245, 158, 11, 0.55));
+      margin-top: -1px;
+    }
+
+    .ver-pill {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      align-self: center;
+      margin-left: 4px;
+    }
+
+    .header-right-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+    }
+
+    /* ================= TACTILE 3D SCULPTED HARDWARE BUTTONS (UPLOAD, PREVIEW, PRINTER) ================= */
+    .btn-3d-hardware {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 78px;
+      height: 58px;
+      padding: 5px 12px;
+      border-radius: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.18s ease;
+    }
+
+    .btn-3d-hardware:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    .btn-3d-hardware:active {
+      transform: translateY(4px);
+    }
+
+    /* 1. Upload 3D Tactile Button (Gold-Amber & Deep Ocean) */
+    .hw-upload {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 55%, #0369a1 100%);
+      box-shadow:
+        0 6px 0 #0c4a6e,
+        0 10px 18px rgba(2, 132, 199, 0.48),
+        inset 0 2px 2px rgba(255, 255, 255, 0.65),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+    }
+    .hw-upload:active {
+      box-shadow: 0 2px 0 #0c4a6e, 0 4px 8px rgba(2, 132, 199, 0.4), inset 0 2px 3px rgba(0,0,0,0.4);
+    }
+
+    /* 2. Preview 3D Tactile Button (Royal Violet-Indigo) */
+    .hw-preview {
+      background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 55%, #5b21b6 100%);
+      box-shadow:
+        0 6px 0 #3b0764,
+        0 10px 18px rgba(124, 58, 237, 0.48),
+        inset 0 2px 2px rgba(255, 255, 255, 0.65),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+    }
+    .hw-preview:active {
+      box-shadow: 0 2px 0 #3b0764, 0 4px 8px rgba(124, 58, 237, 0.4), inset 0 2px 3px rgba(0,0,0,0.4);
+    }
+
+    /* 3. Printer 3D Tactile Button (Emerald-Teal) */
+    .hw-printer {
+      background: linear-gradient(180deg, #34d399 0%, #059669 55%, #047857 100%);
+      box-shadow:
+        0 6px 0 #064e3b,
+        0 10px 18px rgba(5, 150, 105, 0.48),
+        inset 0 2px 2px rgba(255, 255, 255, 0.65),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+    }
+    .hw-printer:active {
+      box-shadow: 0 2px 0 #064e3b, 0 4px 8px rgba(5, 150, 105, 0.4), inset 0 2px 3px rgba(0,0,0,0.4);
+    }
+
+    .hw-3d-svg {
+      filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.55));
+      display: block;
+    }
+
+    .hw-3d-text {
+      font-size: 0.66rem;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+      line-height: 1;
+    }
+
+    .desktop-3d-trio {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Mobile Single Large 3D Dropdown Trigger */
+    .mobile-3d-dropdown-btn {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      height: 50px;
+      border-radius: 15px;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 55%, #0369a1 100%);
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #0c4a6e, 0 10px 18px rgba(2, 132, 199, 0.45), inset 0 2px 2px rgba(255,255,255,0.6);
+    }
+
+    .mobile-3d-dropdown-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #0c4a6e;
+    }
+
+    .mobile-3d-dropdown-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      width: 268px;
+      background: var(--card-bg);
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      border-radius: 20px;
+      padding: 14px;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 52px rgba(0, 0, 0, 0.86);
+      z-index: 150;
+      backdrop-filter: blur(22px);
+    }
+
+    .mobile-3d-dropdown-panel.open {
+      display: flex;
+    }
+
+    .mobile-3d-trio-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .mobile-3d-trio-grid .btn-3d-hardware {
+      min-width: 0;
+      width: 100%;
+      height: 66px;
+      padding: 6px 4px;
+    }
+
+    .theme-toggle-btn {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+      white-space: nowrap;
+      min-height: 40px;
+    }
+
+    .theme-toggle-btn:hover {
+      border-color: #38bdf8;
+    }
+
+    .clock-stacked {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 4px 11px;
+      border-radius: 10px;
+      background: rgba(14, 165, 233, 0.11);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+
+    .clock-time {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-date {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* ================= DESKTOP SPLIT WORK AREA (1920x1080: HALF SCREEN PAPER, HALF SCREEN TOOLS) ================= */
+    .work-area {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      height: calc(100vh - 74px);
+      overflow: hidden;
+      transition: grid-template-columns 0.25s ease;
+    }
+
+    body.desktop-canvas-expanded .work-area {
+      grid-template-columns: 1fr 0px;
+    }
+
+    body.desktop-canvas-expanded .tools-inspector {
+      padding: 0;
+      overflow: hidden;
+      border: none;
+    }
+
+    /* Monitor Screen (Adapts cleanly to paper aspect ratio & size) */
+    .monitor-screen {
+      display: flex;
+      flex-direction: column;
+      background: var(--stage-bg);
+      border-right: 1px solid var(--glass-border);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .status-strip {
+      padding: 7px 14px;
+      background: var(--topbar-bg);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .active-mode-badge {
+      color: #0ea5e9;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .paper-active-badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+      font-weight: 800;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    /* Capacity Limit Warning Banner */
+    .capacity-warning-banner {
+      display: none;
+      position: absolute;
+      top: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      box-shadow: 0 10px 28px rgba(239, 68, 68, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      z-index: 60;
+      text-align: center;
+      max-width: 92%;
+      animation: popAlert 0.25s ease;
+    }
+
+    @keyframes popAlert {
+      from { transform: translate(-50%, -14px) scale(0.95); opacity: 0; }
+      to { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+
+    .screen-viewport {
+      flex: 1;
+      overflow: auto;
+      padding: 14px;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Paper Sheet Canvas Container */
+    .paper-sheet-frame {
+      width: 100%;
+      max-width: 780px;
+      background: var(--paper-sheet-bg);
+      color: var(--paper-sheet-text);
+      border-radius: 10px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      padding: 14px;
+      position: relative;
+      transition: aspect-ratio 0.25s ease, max-width 0.25s ease, height 0.25s ease;
+    }
+
+    .paper-sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #475569;
+      border-bottom: 1px dashed #cbd5e1;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .studio-welcome-frame {
+      border: 2px dashed rgba(14, 165, 233, 0.45);
+      border-radius: 14px;
+      padding: 24px 16px;
+      text-align: center;
+      background: rgba(14, 165, 233, 0.05);
+      margin: 8px auto;
+    }
+
+    .studio-welcome-frame h3 {
+      font-size: 1rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: #0f172a;
+    }
+
+    .studio-welcome-frame p {
+      font-size: 0.78rem;
+      color: #475569;
+      margin-bottom: 12px;
+    }
+
+    /* Right Tools Inspector */
+    .tools-inspector {
+      background: var(--panel-bg);
+      backdrop-filter: blur(20px);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-box label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    select, input[type="range"], input[type="number"], input[type="text"], input[type="color"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--glass-border);
+      background: var(--input-bg);
+      color: var(--text-main);
+      font-size: 0.88rem;
+      font-weight: 700;
+      outline: none;
+      min-height: 44px;
+    }
+
+    input[type="color"] {
+      padding: 4px 6px;
+      cursor: pointer;
+    }
+
+    /* Large Spacious 3D Action Buttons */
+    .action-btn {
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--text-main);
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      text-align: center;
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.55), 0 8px 16px rgba(0, 0, 0, 0.25);
+      min-height: 50px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .action-btn:hover {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+    }
+
+    .action-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.55);
+    }
+
+    .btn-glow-blue {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      border: none;
+      color: #ffffff;
+      box-shadow: 0 5px 0 rgba(29, 78, 216, 0.85), 0 8px 18px rgba(14, 165, 233, 0.38);
+    }
+
+    .btn-glow-green {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border: none;
+      color: #ffffff;
+      box-shadow: 0 5px 0 rgba(4, 120, 87, 0.85), 0 8px 18px rgba(16, 185, 129, 0.38);
+    }
+
+    .btn-glow-amber {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border: none;
+      color: #ffffff;
+      box-shadow: 0 5px 0 rgba(154, 52, 18, 0.85), 0 8px 18px rgba(245, 158, 11, 0.34);
+    }
+
+    .btn-glow-purple {
+      background: linear-gradient(135deg, #8b5cf6, #4f46e5);
+      border: none;
+      color: #ffffff;
+      box-shadow: 0 5px 0 rgba(55, 48, 163, 0.85), 0 8px 18px rgba(99, 102, 241, 0.38);
+    }
+
+    .custom-paper-box {
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 13px;
+      background: rgba(148, 163, 184, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ================= DOUBLE-SIZED ILLUMINATED GRAPHIC TOGGLE SWITCHES ================= */
+    .graphic-switch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .graphic-switch-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.72);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.22s ease;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 10px rgba(0,0,0,0.28);
+      min-height: 58px;
+    }
+
+    body.light-theme .graphic-switch-card {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    .graphic-switch-card.is-on {
+      border-color: #22c55e;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(22, 163, 74, 0.14));
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.35), inset 0 0 10px rgba(34, 197, 94, 0.18);
+    }
+
+    .g-switch-label {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .g-switch-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .g-switch-state {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .graphic-switch-card.is-on .g-switch-state {
+      color: #4ade80;
+    }
+
+    .g-switch-track {
+      position: relative;
+      width: 68px;
+      height: 36px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 2px solid #475569;
+      flex-shrink: 0;
+      transition: all 0.25s ease;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.65);
+    }
+
+    .graphic-switch-card.is-on .g-switch-track {
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      border-color: #86efac;
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.85), inset 0 2px 4px rgba(255,255,255,0.4);
+    }
+
+    .g-switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #ffffff, #cbd5e1);
+      box-shadow: 0 3px 6px rgba(0,0,0,0.55);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .g-switch-led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+      transition: all 0.25s ease;
+    }
+
+    .graphic-switch-card.is-on .g-switch-thumb {
+      transform: translateX(32px);
+    }
+
+    .graphic-switch-card.is-on .g-switch-led {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e, 0 0 14px #4ade80;
+    }
+
+    /* Passport Background Color Swatches */
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.45);
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .color-swatch-btn:hover, .color-swatch-btn.active {
+      transform: scale(1.12);
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45);
+    }
+
+    /* ================= CANVA STUDIO WORKSPACE ================= */
+    .canva-stage-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      gap: 6px;
+    }
+
+    .canva-capacity-pill {
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(14, 165, 233, 0.38);
+      color: #0369a1;
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .canva-paper-canvas {
+      position: relative;
+      background: #ffffff;
+      border: 2px solid #94a3b8;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .canva-grid-lines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .canva-frame-slot {
+      position: absolute;
+      background: #f8fafc;
+      border: 1.5px dashed #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      overflow: hidden;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      box-sizing: border-box;
+    }
+
+    .canva-frame-slot.no-border-gap {
+      border: none;
+      background: transparent;
+    }
+
+    .canva-frame-slot.active-target {
+      border: 2.5px solid #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.32);
+      z-index: 12;
+    }
+
+    .canva-photo-inner {
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .canva-photo-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      display: block;
+    }
+
+    .canva-frame-badge {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      font-size: 0.6rem;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .canva-frame-placeholder {
+      text-align: center;
+      padding: 4px;
+      color: #334155;
+      font-size: 0.66rem;
+      font-weight: 700;
+      pointer-events: none;
+      line-height: 1.25;
+    }
+
+    /* Thumbnails + Manual Drag/Resize Controls */
+    .thumb-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      justify-content: center;
+    }
+
+    .thumb-card {
+      width: 170px;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: grab;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.12);
+    }
+
+    .thumb-card.selected {
+      border-color: #0ea5e9;
+      box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.25);
+    }
+
+    .thumb-card canvas {
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+    }
+
+    .thumb-name {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #334155;
+      text-align: center;
+      word-break: break-all;
+    }
+
+    .mini-ctrl-row {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .mini-btn {
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      cursor: pointer;
+    }
+
+    /* ID Card Dual Screens */
+    .dual-card-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card-screen-box {
+      min-height: 180px;
+      background: #f8fafc;
+      color: #334155;
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .card-screen-box canvas {
+      max-width: 100%;
+      max-height: 165px;
+      border-radius: 8px;
+    }
+
+    .single-page-preview {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      margin-top: 8px;
+      border: 1px solid #cbd5e1;
+    }
+
+    .single-page-preview canvas {
+      max-width: 100%;
+      max-height: 340px;
+      border: 1px solid #cbd5e1;
+    }
+
+    /* ================= ENHANCED OCR STAGE ================= */
+    .ocr-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      height: 100%;
+    }
+
+    .ocr-split-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      align-items: stretch;
+    }
+
+    @media (max-width: 760px) {
+      .ocr-split-wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .ocr-img-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    .ocr-img-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .ocr-canvas-stage {
+      position: relative;
+      width: 100%;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      background: #020617;
+      border-radius: 8px;
+    }
+
+    .ocr-img-wrapper {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+    }
+
+    #ocr-preview-img {
+      display: block;
+      max-width: 100%;
+      max-height: 340px;
+      height: auto;
+      border-radius: 4px;
+    }
+
+    .ocr-word-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .ocr-word-hit {
+      position: absolute;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.12);
+      border-radius: 2px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .ocr-word-hit:hover {
+      background: rgba(56, 189, 248, 0.35);
+      border-color: #38bdf8;
+    }
+
+    .ocr-word-hit.picked {
+      background: rgba(16, 185, 129, 0.48);
+      border: 1.5px solid #34d399;
+    }
+
+    .ocr-tapped-strip {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .ocr-tapped-strip input {
+      flex: 1;
+      padding: 6px 9px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+    }
+
+    .ocr-area {
+      width: 100%;
+      flex: 1;
+      min-height: 240px;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 1.05rem;
+      line-height: 1.75;
+      outline: none;
+    }
+
+    /* Print Preview Modal */
+    .preview-modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.88);
+      backdrop-filter: blur(12px);
+      align-items: center;
+      justify-content: center;
+      z-index: 160;
+      padding: 16px;
+    }
+
+    .preview-modal-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(14, 165, 233, 0.55);
+      border-radius: 18px;
+      padding: 18px;
+      width: 100%;
+      max-width: 840px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.85);
+    }
+
+    .preview-canvas-holder {
+      flex: 1;
+      overflow: auto;
+      background: #020617;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .preview-canvas-holder img {
+      max-width: 100%;
+      max-height: 68vh;
+      border-radius: 6px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.65);
+      background: #ffffff;
+    }
+
+    /* Fullscreen Extract Popup Modal */
+    .extract-modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.86);
+      backdrop-filter: blur(10px);
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      padding: 16px;
+    }
+
+    .extract-modal-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      border-radius: 18px;
+      padding: 18px;
+      width: 100%;
+      max-width: 780px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.8);
+    }
+
+    /* Download Modal */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(10px);
+      align-items: center;
+      justify-content: center;
+      z-index: 140;
+      padding: 16px;
+    }
+
+    .modal-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 18px;
+      padding: 22px;
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+    }
+
+    /* Print Styling */
+    @media print {
+      body * { visibility: hidden; }
+      #paper-sheet-frame, #paper-sheet-frame * { visibility: visible; }
+      #paper-sheet-frame {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none;
+        border: none;
+      }
+      .paper-sheet-header, .mini-ctrl-row, .canva-frame-badge { display: none !important; }
+    }
+
+    /* ================= MOBILE DYNAMIC PAPER-ADAPTIVE STICKY SCREEN + SCROLLABLE TOOLS BELOW ================= */
+    @media (max-width: 900px) {
+      html, body {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+
+      .app-shell {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
+
+      .stage-wrapper {
+        order: 1;
+        height: auto;
+        min-height: 100vh;
+        width: 100vw;
+        overflow: visible;
+      }
+
+      .top-bar {
+        position: sticky;
+        top: 0;
+        z-index: 80;
+        min-height: 64px;
+        padding: 6px 10px;
+      }
+
+      .topbar-mini-logo {
+        width: 34px;
+        height: 34px;
+      }
+
+      .main-app-heading {
+        font-size: 0.94rem;
+      }
+
+      .ver-pill, .clock-stacked, #top-actions-menu {
+        display: none;
+      }
+
+      .desktop-3d-trio {
+        display: none;
+      }
+
+      .mobile-3d-dropdown-btn {
+        display: inline-flex;
+      }
+
+      /* Work area stacks vertically: Sticky Paper Screen at Top (auto-sized to paper!), Controls Below */
+      .work-area {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        overflow: visible;
+      }
+
+      /* Sticky Top Paper Screen: Height dynamically adjusts to fit paper aspect ratio without overlapping buttons! */
+      .monitor-screen {
+        position: sticky;
+        top: 64px;
+        z-index: 45;
+        width: 100%;
+        height: auto;
+        max-height: 68vh;
+        border-right: none;
+        border-bottom: 2px solid rgba(56, 189, 248, 0.55);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+        background: var(--bg-dark);
+        transition: height 0.22s ease;
+      }
+
+      .screen-viewport {
+        padding: 8px 10px;
+        overflow: auto;
+        justify-content: center;
+      }
+
+      .paper-sheet-frame {
+        padding: 8px 10px;
+        max-width: 100%;
+      }
+
+      /* Controls & Buttons scroll naturally underneath the sticky paper screen */
+      .tools-inspector {
+        position: relative;
+        z-index: 10;
+        padding: 14px 12px 24px;
+        gap: 12px;
+        overflow: visible;
+        width: 100%;
+      }
+
+      .graphic-switch-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .dock-bar {
+        order: 2;
+        width: 100vw;
+        height: auto;
+        border-right: none;
+        border-top: 1px solid var(--glass-border);
+        padding: 12px 12px 28px;
+        gap: 10px;
+      }
+
+      .brand-header {
+        display: none;
+      }
+
+      .tab-grid {
+        gap: 10px;
+        overflow: visible;
+      }
+
+      .tab-btn-3d {
+        padding: 14px 16px;
+        flex-shrink: 0;
+      }
+
+      body.mobile-launcher-only .stage-wrapper {
+        min-height: auto;
+      }
+      body.mobile-launcher-only .work-area {
+        display: none;
+      }
+      body.mobile-launcher-only .dock-bar {
+        min-height: calc(100vh - 64px);
+      }
+    }
+  </style>
+</head>
+<body class="mobile-launcher-only">
+
+  <div class="app-shell">
+    <!-- DOCK / MOBILE BOTTOM 3D TABS -->
+    <aside class="dock-bar" id="dock-bar">
+      <!-- 5-Second Long-Press Logo Uploader -->
+      <div class="brand-header" id="brand-logo-trigger" title="Press & hold 5 seconds to upload custom logo">
+        <div class="digi-emblem" id="logo-emblem-box">
+          <svg id="default-logo-svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <circle cx="11.5" cy="14.5" r="2.5"></circle>
+            <line x1="13.5" y1="16.5" x2="16" y2="19"></line>
+          </svg>
+          <img id="custom-logo-img" src="" alt="Logo" style="display:none;" />
+        </div>
+        <div class="brand-text-wrap">
+          <div class="brand-name-row">
+            <span class="brand-digi">DiGi</span>
+            <span class="brand-hub">HuB</span>
+            <span class="pro-tm-gold">PRO</span>
+          </div>
+          <span class="brand-sub-ver" id="logo-hint-label">PDF EDITOR v5.7 • PWA APP</span>
+        </div>
+        <input type="file" id="logo-file-input" accept="image/*" style="display:none;" onchange="applyCustomLogo(this.files)" />
+      </div>
+
+      <div class="tab-grid" id="tab-list">
+        <button class="tab-btn-3d t-indigo" data-tab="canva" onclick="selectTab('canva', this)">
+          <span class="tab-icon">🎨</span>
+          <div>
+            <span class="tab-label">CANVA STUDIO</span>
+            <span class="tab-sub">Auto Passport BG, Enhance, PX/CM/IN &amp; Grid</span>
+          </div>
+        </button>
+
+        <button class="tab-btn-3d t-cyan active" data-tab="scan" onclick="selectTab('scan', this)">
+          <span class="tab-icon">✨</span>
+          <div>
+            <span class="tab-label">SCAN &amp; ENHANCE</span>
+            <span class="tab-sub">Adobe Scan White &amp; Page Organize</span>
+          </div>
+        </button>
+
+        <button class="tab-btn-3d t-purple" data-tab="idcard" onclick="selectTab('idcard', this)">
+          <span class="tab-icon">🪪</span>
+          <div>
+            <span class="tab-label">ID CARD MAKER</span>
+            <span class="tab-sub">Dual Screen Front/Back &amp; Auto Clean</span>
+          </div>
+        </button>
+
+        <button class="tab-btn-3d t-emerald" data-tab="ocr" onclick="selectTab('ocr', this)">
+          <span class="tab-icon">🔤</span>
+          <div>
+            <span class="tab-label">MALAYALAM OCR</span>
+            <span class="tab-sub">Multi-Lang OCR &amp; Tap-to-Copy Image</span>
+          </div>
+        </button>
+
+        <button class="tab-btn-3d t-amber" data-tab="convert" onclick="selectTab('convert', this)">
+          <span class="tab-icon">🔄</span>
+          <div>
+            <span class="tab-label">PDF &amp; COMPRESS</span>
+            <span class="tab-sub">Merge, Split, Image &amp; Size Reduce</span>
+          </div>
+        </button>
+
+        <button class="tab-btn-3d t-rose" data-tab="security" onclick="selectTab('security', this)">
+          <span class="tab-icon">🔐</span>
+          <div>
+            <span class="tab-label">SIGN &amp; PROTECT</span>
+            <span class="tab-sub">Watermark &amp; Print Protection</span>
+          </div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE SCREEN -->
+    <main class="stage-wrapper">
+      <header class="top-bar">
+        <div class="header-left-group">
+          <button class="action-btn" id="mobile-back-btn" style="padding:6px 10px; min-height:38px; font-size:0.78rem; display:none;" onclick="showMobileLauncher()">☰ TABS</button>
+          <div class="topbar-mini-logo" onclick="document.getElementById('logo-file-input').click()" title="DiGi HuB Logo (Tap to change)">
+            <svg id="topbar-default-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <circle cx="11.5" cy="14.5" r="2.4"></circle>
+            </svg>
+            <img id="topbar-custom-img" src="" alt="Logo" style="display:none;" />
+          </div>
+          <div class="main-app-heading">
+            <span class="heading-digi">DiGi HuB</span>
+            <span class="heading-rest">PDF Editor</span>
+            <span class="heading-pro-sup">PRO</span>
+            <span class="ver-pill">v5.7</span>
+          </div>
+        </div>
+
+        <div class="header-right-group" id="header-actions-wrapper">
+          <input type="file" id="file-picker" multiple accept="image/*,application/pdf" style="display:none;" onchange="loadFiles(this.files); closeMobile3DDropdown();" />
+
+          <!-- DESKTOP: 3 TACTILE 3D SCULPTED HARDWARE BUTTONS (1. UPLOAD, 2. PREVIEW, 3. PRINTER) -->
+          <div class="desktop-3d-trio">
+            <!-- 1. TACTILE 3D UPLOAD BUTTON -->
+            <button class="btn-3d-hardware hw-upload" onclick="document.getElementById('file-picker').click()" title="Upload Photo or PDF">
+              <svg class="hw-3d-svg" width="32" height="32" viewBox="0 0 48 48" fill="none">
+                <defs>
+                  <linearGradient id="dTrayBody" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f8fafc"/>
+                    <stop offset="100%" stop-color="#94a3b8"/>
+                  </linearGradient>
+                  <linearGradient id="dGoldUp" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#fef08a"/>
+                    <stop offset="50%" stop-color="#f59e0b"/>
+                    <stop offset="100%" stop-color="#b45309"/>
+                  </linearGradient>
+                </defs>
+                <!-- 3D Extruded Tray -->
+                <path d="M5 30L11 23H37L43 30V39C43 41.2 41.2 43 39 43H9C6.8 43 5 41.2 5 39V30Z" fill="url(#dTrayBody)" stroke="#0f172a" stroke-width="1.6"/>
+                <path d="M5 30H43V34H5V30Z" fill="#ffffff" opacity="0.65"/>
+                <rect x="13" y="36" width="22" height="3" rx="1.5" fill="#0284c7"/>
+                <!-- 3D Golden Arrow -->
+                <path d="M24 4L36 17H29V29H19V17H12L24 4Z" fill="url(#dGoldUp)" stroke="#78350f" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M24 6L33 16H27V27H24V6Z" fill="#fef9c3" opacity="0.45"/>
+              </svg>
+              <span class="hw-3d-text">UPLOAD</span>
+            </button>
+
+            <!-- 2. TACTILE 3D PREVIEW BUTTON -->
+            <button class="btn-3d-hardware hw-preview" onclick="openPrintPreviewModal()" title="3D Print Preview">
+              <svg class="hw-3d-svg" width="32" height="32" viewBox="0 0 48 48" fill="none">
+                <defs>
+                  <linearGradient id="dPvDoc" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#ffffff"/>
+                    <stop offset="100%" stop-color="#cbd5e1"/>
+                  </linearGradient>
+                  <linearGradient id="dPvGlass" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#38bdf8"/>
+                    <stop offset="100%" stop-color="#0369a1"/>
+                  </linearGradient>
+                </defs>
+                <path d="M9 5H29L37 13V41C37 42.7 35.7 44 34 44H9C7.3 44 6 42.7 6 41V8C6 6.3 7.3 5 9 5Z" fill="url(#dPvDoc)" stroke="#1e293b" stroke-width="1.6"/>
+                <path d="M29 5V13H37L29 5Z" fill="#94a3b8"/>
+                <rect x="11" y="14" width="14" height="3" rx="1.5" fill="#475569"/>
+                <rect x="11" y="20" width="11" height="3" rx="1.5" fill="#94a3b8"/>
+                <!-- 3D Magnifying Glass Lens -->
+                <path d="M35 35L43 43" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+                <circle cx="29" cy="29" r="9.5" fill="url(#dPvGlass)" stroke="#ffffff" stroke-width="2.2"/>
+                <path d="M24 25C25.5 23 28 22.5 30.5 23.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="hw-3d-text">PREVIEW</span>
+            </button>
+
+            <!-- 3. TACTILE 3D PRINTER BUTTON -->
+            <button class="btn-3d-hardware hw-printer" onclick="directPrintSheet()" title="3D Direct Printer">
+              <svg class="hw-3d-svg" width="32" height="32" viewBox="0 0 48 48" fill="none">
+                <defs>
+                  <linearGradient id="dPrMetal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ffffff"/>
+                    <stop offset="55%" stop-color="#cbd5e1"/>
+                    <stop offset="100%" stop-color="#475569"/>
+                  </linearGradient>
+                  <linearGradient id="dPrAccent" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#38bdf8"/>
+                    <stop offset="100%" stop-color="#2563eb"/>
+                  </linearGradient>
+                </defs>
+                <!-- Top Paper Feeder -->
+                <path d="M13 4H35V15H13V4Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+                <!-- 3D Printer Chassis -->
+                <path d="M4 17C4 14.8 5.8 13 8 13H40C42.2 13 44 14.8 44 17V31C44 33.2 42.2 35 40 35H8C5.8 35 4 33.2 4 31V17Z" fill="url(#dPrMetal)" stroke="#0f172a" stroke-width="1.7"/>
+                <rect x="8" y="15" width="32" height="4" rx="2" fill="url(#dPrAccent)"/>
+                <!-- Printed Output Sheet -->
+                <rect x="13" y="27" width="22" height="17" rx="1.5" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+                <line x1="17" y1="32" x2="31" y2="32" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="17" y1="37" x2="27" y2="37" stroke="#64748b" stroke-width="2.2" stroke-linecap="round"/>
+                <!-- Power LED -->
+                <circle cx="38" cy="22" r="2.4" fill="#22c55e" stroke="#ffffff" stroke-width="0.8"/>
+              </svg>
+              <span class="hw-3d-text">PRINT</span>
+            </button>
+          </div>
+
+          <!-- MOBILE: SINGLE LARGE TACTILE 3D DROPDOWN BUTTON -->
+          <button class="mobile-3d-dropdown-btn" onclick="toggleMobile3DDropdown(event)" aria-label="3D Print & Upload Menu">
+            <svg class="hw-3d-svg" width="28" height="28" viewBox="0 0 48 48" fill="none">
+              <path d="M13 4H35V15H13V4Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+              <rect x="4" y="13" width="40" height="22" rx="4" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.7"/>
+              <rect x="13" y="27" width="22" height="17" rx="1.5" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+              <circle cx="38" cy="22" r="2.5" fill="#22c55e"/>
+            </svg>
+            <span>TOOLS ▾</span>
+          </button>
+
+          <div class="mobile-3d-dropdown-panel" id="mobile-3d-dropdown-panel">
+            <!-- 3 TACTILE 3D HARDWARE BUTTONS INSIDE MOBILE DROPDOWN -->
+            <div class="mobile-3d-trio-grid">
+              <!-- 1. UPLOAD -->
+              <button class="btn-3d-hardware hw-upload" onclick="document.getElementById('file-picker').click(); closeMobile3DDropdown();">
+                <svg class="hw-3d-svg" width="32" height="32" viewBox="0 0 48 48" fill="none">
+                  <path d="M5 30L11 23H37L43 30V39C43 41.2 41.2 43 39 43H9C6.8 43 5 41.2 5 39V30Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1.6"/>
+                  <path d="M24 4L36 17H29V29H19V17H12L24 4Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+                <span class="hw-3d-text">UPLOAD</span>
+              </button>
+
+              <!-- 2. PREVIEW -->
+              <button class="btn-3d-hardware hw-preview" onclick="openPrintPreviewModal(); closeMobile3DDropdown();">
+                <svg class="hw-3d-svg" width="32" height="32" viewBox="0 0 48 48" fill="none">
+                  <path d="M9 5H29L37 13V41C37 42.7 35.7 44 34 44H9C7.3 44 6 42.7 6 41V8C6 6.3 7.3 5 9 5Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+                  <path d="M35 35L43 43" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+                  <circle cx="29" cy="29" r="9.5" fill="#38bdf8" stroke="#ffffff" stroke-width="2.2"/>
+                </svg>
+                <span class="hw-3d-text">PREVIEW</span>
+              </button>
+
+              <!-- 3. PRINTER -->
+              <button class="btn-3d-hardware hw-printer" onclick="directPrintSheet(); closeMobile3DDropdown();">
+                <svg class="hw-3d-svg" width="32" height="32" viewBox="0 0 48 48" fill="none">
+                  <path d="M13 4H35V15H13V4Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+                  <rect x="4" y="13" width="40" height="22" rx="4" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.7"/>
+                  <rect x="13" y="27" width="22" height="17" rx="1.5" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+                  <circle cx="38" cy="22" r="2.5" fill="#22c55e"/>
+                </svg>
+                <span class="hw-3d-text">PRINT</span>
+              </button>
+            </div>
+
+            <button class="theme-toggle-btn" onclick="toggleDayNight(); closeMobile3DDropdown();">☀️ LIGHT / 🌙 DARK</button>
+            <button class="action-btn" style="min-height:42px;" onclick="resetWorkspace(); closeMobile3DDropdown();">🗑️ CLEAR ALL</button>
+          </div>
+
+          <div class="top-actions" id="top-actions-menu">
+            <button class="theme-toggle-btn" id="desktop-expand-btn" onclick="toggleDesktopCanvasExpand();" title="Maximize Canvas View">⛶ FULL CANVAS</button>
+            <button class="theme-toggle-btn" id="install-app-btn" style="display:none; border-color:#10b981; color:#10b981;" onclick="installPWAApp();">📲 INSTALL</button>
+            <button class="theme-toggle-btn" id="theme-btn" onclick="toggleDayNight();">☀️ LIGHT</button>
+            <button class="action-btn" style="padding:8px 12px; min-height:40px;" onclick="resetWorkspace();">CLEAR</button>
+          </div>
+
+          <div class="clock-stacked">
+            <span class="clock-time" id="live-clock">00:00:00 AM</span>
+            <span class="clock-date" id="live-date">01 Jan 2026</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="work-area">
+        <!-- STICKY PAPER-ADAPTIVE MONITOR SCREEN (DYNAMICALLY FITS PAPER SIZE WITHOUT OVERLAPPING CONTROLS) -->
+        <section class="monitor-screen" id="drop-area">
+          <div class="status-strip">
+            <span class="active-mode-badge" id="active-tab-title">SCAN &amp; PAGE ORGANIZER</span>
+            <span class="paper-active-badge" id="paper-badge">PAPER: A4 (210×297 mm)</span>
+            <span id="status-msg">Ready</span>
+            <span id="count-pill">0 PAGES</span>
+          </div>
+
+          <!-- AUTOMATIC PAPER CAPACITY WARNING MESSAGE -->
+          <div class="capacity-warning-banner" id="capacity-warning-banner">
+            ⚠️ ഈ പേപ്പറിൽ പരമാവധി <span id="max-capacity-num">8</span> ഫോട്ടോകൾ മാത്രമേ കൊള്ളുകയുള്ളൂ!
+          </div>
+
+          <div class="screen-viewport">
+            <!-- PAPER SHEET PREVIEW FRAME -->
+            <div class="paper-sheet-frame" id="paper-sheet-frame">
+              <div class="paper-sheet-header">
+                <span id="sheet-paper-name">Active Paper: A4</span>
+                <span id="sheet-margin-info">Paper-Adaptive Screen</span>
+              </div>
+
+              <!-- CANVA STUDIO MULTI-FRAME & GRID LINE STAGE -->
+              <div id="stage-canva" class="canva-stage-wrap" style="display:none;">
+                <div class="canva-capacity-pill" id="canva-capacity-pill">
+                  ഈ പേപ്പറിൽ കൊള്ളാവുന്ന പരമാവധി ഫോട്ടോകൾ: 8 | നിലവിൽ: 0
+                </div>
+                <div class="canva-paper-canvas" id="canva-paper-canvas">
+                  <div class="canva-grid-lines" id="canva-grid-lines"></div>
+                </div>
+                <input type="file" id="canva-frame-file-input" accept="image/*" multiple style="display:none;" onchange="handleCanvaFrameUpload(this.files)" />
+              </div>
+
+              <!-- STANDARD THUMBNAIL STAGE -->
+              <div id="stage-standard">
+                <div class="studio-welcome-frame" id="welcome-box">
+                  <h3>DiGi HuB PDF Editor PRO Workstation</h3>
+                  <p>Upload Photos or PDF to fit on paper, drag &amp; resize manually, or process across tabs.</p>
+                  <button class="action-btn btn-glow-blue" onclick="document.getElementById('file-picker').click()">📂 SELECT FILES</button>
+                </div>
+                <div class="thumb-grid" id="thumb-grid"></div>
+              </div>
+
+              <!-- ID CARD DUAL SCREEN STAGE -->
+              <div id="stage-idcard" style="display:none;">
+                <div class="dual-card-grid">
+                  <div class="card-screen-box" id="card-front-slot">
+                    <span style="font-size:0.8rem;">1. FRONT SIDE<br>Upload 1st Photo</span>
+                  </div>
+                  <div class="card-screen-box" id="card-back-slot">
+                    <span style="font-size:0.8rem;">2. BACK SIDE<br>Upload 2nd Photo</span>
+                  </div>
+                </div>
+                <div class="single-page-preview" id="merged-id-box" style="display:none;">
+                  <p style="font-size:0.75rem; color:#334155; font-weight:700; margin-bottom:6px;">SINGLE PAGE OUTPUT PREVIEW</p>
+                  <canvas id="merged-id-canvas"></canvas>
+                </div>
+              </div>
+
+              <!-- MALAYALAM / MULTI-LANG OCR STAGE -->
+              <div id="stage-ocr" class="ocr-box" style="display:none;">
+                <div class="ocr-split-wrap">
+                  <div class="ocr-img-card">
+                    <div class="ocr-img-toolbar">
+                      <span>🖼️ TAP / DOUBLE-TAP WORDS</span>
+                      <button type="button" class="mini-btn" id="ocr-boxes-toggle" onclick="toggleOcrWordBoxes()">Boxes: ON</button>
+                    </div>
+                    <div class="ocr-canvas-stage" id="ocr-canvas-stage">
+                      <span id="ocr-empty-hint" style="font-size:0.76rem; color:#94a3b8; text-align:center; padding:14px;">Upload photo &amp; click Extract Text.<br>Tap or double-tap any word on image to copy.</span>
+                      <div class="ocr-img-wrapper" id="ocr-img-wrapper" style="display:none;">
+                        <img id="ocr-preview-img" alt="OCR Source" />
+                        <div class="ocr-word-layer" id="ocr-word-layer"></div>
+                      </div>
+                    </div>
+                    <div class="ocr-tapped-strip">
+                      <input type="text" id="ocr-tapped-input" placeholder="Tapped words appear here..." />
+                      <button type="button" class="mini-btn" onclick="copyTappedWords()">Copy</button>
+                      <button type="button" class="mini-btn" onclick="clearTappedWords()">Reset</button>
+                    </div>
+                  </div>
+
+                  <textarea id="ocr-text-box" class="ocr-area" placeholder="Extracted text will appear here. You can type or edit in any supported font..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CONTEXTUAL TOOLS FOR ACTIVE TAB ONLY (SCROLLS BELOW PAPER SCREEN ON MOBILE; SIDE-BY-SIDE ON DESKTOP) -->
+        <aside class="tools-inspector">
+
+          <!-- TAB 0: CANVA STUDIO TOOLS -->
+          <div id="tools-canva" style="display:none; flex-direction:column; gap:12px;">
+            <div class="custom-paper-box">
+              <div style="font-size:0.76rem; font-weight:800; color:#38bdf8;">1. PAPER SHEET SIZE (PX / IN / CM / MM)</div>
+              <select id="canva-paper-preset" onchange="applyCanvaPaperPreset()">
+                <option value="6x4_in" selected>6 × 4 Inch (Landscape - 8 Passport)</option>
+                <option value="4x6_in">4 × 6 Inch (Portrait)</option>
+                <option value="8.27x11.69_in">A4 Sheet (8.27 × 11.69 Inch)</option>
+                <option value="12x18_in">12 × 18 Inch (Album / Studio Sheet)</option>
+                <option value="1800x1200_px">1800 × 1200 PX (300 DPI 6×4)</option>
+                <option value="custom">Custom Paper Size</option>
+              </select>
+              <div style="display:grid; grid-template-columns:1fr 1fr 94px; gap:8px; align-items:end;">
+                <div class="field-box">
+                  <label>Width</label>
+                  <input type="number" id="canva-paper-w" step="0.1" value="6" onchange="updateCanvaPaperSize()">
+                </div>
+                <div class="field-box">
+                  <label>Height</label>
+                  <input type="number" id="canva-paper-h" step="0.1" value="4" onchange="updateCanvaPaperSize()">
+                </div>
+                <div class="field-box">
+                  <label>Unit</label>
+                  <select id="canva-paper-unit" onchange="updateCanvaPaperSize()">
+                    <option value="in" selected>Inch</option>
+                    <option value="cm">CM</option>
+                    <option value="mm">MM</option>
+                    <option value="px">PX</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="custom-paper-box">
+              <div style="font-size:0.76rem; font-weight:800; color:#10b981;">2. PHOTO SIZE &amp; AUTO-FILL COUNT</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr 94px; gap:8px; align-items:end;">
+                <div class="field-box">
+                  <label>Photo W</label>
+                  <input type="number" id="canva-frame-w" step="0.01" value="3.5" onchange="recomputeCanvaCapacity()">
+                </div>
+                <div class="field-box">
+                  <label>Photo H</label>
+                  <input type="number" id="canva-frame-h" step="0.01" value="4.5" onchange="recomputeCanvaCapacity()">
+                </div>
+                <div class="field-box">
+                  <label>Unit</label>
+                  <select id="canva-frame-unit" onchange="recomputeCanvaCapacity()">
+                    <option value="cm" selected>CM</option>
+                    <option value="in">Inch</option>
+                    <option value="mm">MM</option>
+                    <option value="px">PX</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end;">
+                <div class="field-box">
+                  <label>Target Count</label>
+                  <input type="number" id="canva-target-count" min="1" value="8" onchange="setCanvaFrameCount(this.value)">
+                </div>
+                <button class="action-btn btn-glow-purple" onclick="addCanvaFrame()">+ 1 PHOTO FRAME</button>
+              </div>
+              <button class="action-btn btn-glow-green" onclick="autoFillMaxCanvaFrames()">⚡ AUTO FILL MAX PHOTOS</button>
+            </div>
+
+            <!-- PASSPORT PHOTO BACKGROUND COLOR & FACE-SAFE CLARITY ENHANCE -->
+            <div class="custom-paper-box">
+              <div style="font-size:0.76rem; font-weight:800; color:#a855f7;">3. PASSPORT BG COLOR &amp; FACE-SAFE CLARITY</div>
+              <div class="swatch-row">
+                <button type="button" class="color-swatch-btn" style="background:#ffffff;" title="Pure White" onclick="setPassportBgColor('#ffffff', this)"></button>
+                <button type="button" class="color-swatch-btn" style="background:#38bdf8;" title="Sky Blue" onclick="setPassportBgColor('#38bdf8', this)"></button>
+                <button type="button" class="color-swatch-btn" style="background:#1d4ed8;" title="Royal Blue" onclick="setPassportBgColor('#1d4ed8', this)"></button>
+                <button type="button" class="color-swatch-btn" style="background:#dc2626;" title="Passport Red" onclick="setPassportBgColor('#dc2626', this)"></button>
+                <button type="button" class="color-swatch-btn" style="background:#e2e8f0;" title="Light Grey" onclick="setPassportBgColor('#e2e8f0', this)"></button>
+                <div style="flex:1; min-width:74px;">
+                  <input type="color" id="passport-bg-picker" value="#38bdf8" title="Custom Background Color" onchange="setPassportBgColor(this.value)">
+                </div>
+              </div>
+
+              <!-- DOUBLE-SIZED GRAPHIC SWITCHES WITH BRIGHT GREEN LED WHEN ON -->
+              <div class="graphic-switch-grid">
+                <div class="graphic-switch-card" id="sw-auto-bg" onclick="toggleGraphicSwitch('sw-auto-bg', 'autoBgEnabled', applyPassportStudioPipeline)">
+                  <div class="g-switch-label">
+                    <span class="g-switch-title">AUTO BG CUT</span>
+                    <span class="g-switch-state" id="sw-auto-bg-state">OFF (Original)</span>
+                  </div>
+                  <div class="g-switch-track"><div class="g-switch-thumb"><div class="g-switch-led"></div></div></div>
+                </div>
+
+                <div class="graphic-switch-card" id="sw-face-enhance" onclick="toggleGraphicSwitch('sw-face-enhance', 'faceEnhanceEnabled', applyPassportStudioPipeline)">
+                  <div class="g-switch-label">
+                    <span class="g-switch-title">HD CLARITY</span>
+                    <span class="g-switch-state" id="sw-face-enhance-state">OFF (100% Natural)</span>
+                  </div>
+                  <div class="g-switch-track"><div class="g-switch-thumb"><div class="g-switch-led"></div></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CUTTING BORDER & GRID GAP CONTROL WITH ILLUMINATED GRAPHIC SWITCHES -->
+            <div class="custom-paper-box">
+              <div style="font-size:0.76rem; font-weight:800; color:#f59e0b;">4. GRID LINES &amp; CUTTING GAP (PX / CM / MM / IN)</div>
+
+              <div class="graphic-switch-grid">
+                <div class="graphic-switch-card is-on" id="sw-grid-line" onclick="toggleGraphicSwitch('sw-grid-line', 'gridLineEnabled', applyCanvaGridAndAlign)">
+                  <div class="g-switch-label">
+                    <span class="g-switch-title">GRID LINES</span>
+                    <span class="g-switch-state" id="sw-grid-line-state">ON (Active)</span>
+                  </div>
+                  <div class="g-switch-track"><div class="g-switch-thumb"><div class="g-switch-led"></div></div></div>
+                </div>
+
+                <div class="graphic-switch-card is-on" id="sw-cut-border" onclick="toggleGraphicSwitch('sw-cut-border', 'cutBorderEnabled', applyCanvaGridAndAlign)">
+                  <div class="g-switch-label">
+                    <span class="g-switch-title">CUT BORDER</span>
+                    <span class="g-switch-state" id="sw-cut-border-state">ON (Active)</span>
+                  </div>
+                  <div class="g-switch-track"><div class="g-switch-thumb"><div class="g-switch-led"></div></div></div>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 94px auto; gap:8px; align-items:end;">
+                <div class="field-box">
+                  <label>Gap Size</label>
+                  <input type="number" id="canva-grid-gap" step="0.05" min="0" value="0.1" oninput="applyCanvaGridAndAlign()">
+                </div>
+                <div class="field-box">
+                  <label>Unit</label>
+                  <select id="canva-grid-unit" onchange="applyCanvaGridAndAlign()">
+                    <option value="cm" selected>CM</option>
+                    <option value="mm">MM</option>
+                    <option value="in">Inch</option>
+                    <option value="px">PX</option>
+                  </select>
+                </div>
+                <button class="action-btn btn-glow-amber" style="padding:10px 14px;" onclick="applyCanvaGridAndAlign()">ALIGN</button>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="mini-btn" onclick="setQuickGridGap(0)">0 (Zero Gap)</button>
+                <button type="button" class="mini-btn" onclick="setQuickGridGap(0.1)">0.1</button>
+                <button type="button" class="mini-btn" onclick="setQuickGridGap(0.5)">0.5</button>
+                <button type="button" class="mini-btn" onclick="setQuickGridGap(1)">1</button>
+                <button type="button" class="mini-btn" onclick="setQuickGridGap(2)">2</button>
+              </div>
+            </div>
+
+            <button class="action-btn btn-glow-blue" onclick="document.getElementById('canva-frame-file-input').click()">🖼️ UPLOAD PHOTO TO FRAMES</button>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button class="action-btn" onclick="centerCanvaFrames()">🎯 CENTER ALL</button>
+              <button class="action-btn" onclick="removeSelectedCanvaFrame()">🗑️ DEL FRAME</button>
+            </div>
+
+            <!-- JSON PRESET SAVE & CLOUD BACKUP / RESTORE -->
+            <div class="custom-paper-box">
+              <div style="font-size:0.76rem; font-weight:800; color:#38bdf8;">5. PRESETS &amp; JSON BACKUP</div>
+              <div style="display:grid; grid-template-columns:1fr auto; gap:8px;">
+                <input type="text" id="canva-preset-name" placeholder="Preset Name (e.g. 6x4 8-Photos)">
+                <button class="action-btn btn-glow-blue" style="padding:10px 14px;" onclick="saveCanvaPreset()">SAVE</button>
+              </div>
+              <select id="canva-saved-presets" onchange="loadSelectedCanvaPreset()">
+                <option value="">-- Load Saved Preset --</option>
+              </select>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <button class="action-btn" onclick="downloadCanvaPresetsJSON()">⬇️ JSON BACKUP</button>
+                <label class="action-btn" style="cursor:pointer;">
+                  ⬆️ RESTORE JSON
+                  <input type="file" accept=".json" style="display:none;" onchange="restoreCanvaPresetsJSON(this.files)">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 1: SCAN & ORGANIZE TOOLS -->
+          <div id="tools-scan" style="display:flex; flex-direction:column; gap:10px;">
+            <button class="action-btn btn-glow-blue" onclick="runAdobeScanWhite()">✨ AUTO SCAN WHITE FILTER</button>
+            <button class="action-btn btn-glow-amber" onclick="fitSelectedToPaper()">📐 FIT TO PAPER SCREEN</button>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button class="action-btn" onclick="rotatePages()">🔄 ROTATE 90°</button>
+              <button class="action-btn" onclick="deletePages()">🗑️ REMOVE</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: ID CARD TOOLS -->
+          <div id="tools-idcard" style="display:none; flex-direction:column; gap:10px;">
+            <button class="action-btn btn-glow-blue" onclick="cleanCardBackground()">✨ REMOVE BG &amp; CLEAN</button>
+            <button class="action-btn btn-glow-green" onclick="combineCardsOnePage()">📑 MERGE TO 1 PAGE</button>
+          </div>
+
+          <!-- TAB 3: MALAYALAM OCR TOOLS -->
+          <div id="tools-ocr" style="display:none; flex-direction:column; gap:10px;">
+            <div class="field-box">
+              <label>OCR Language</label>
+              <select id="ocr-lang">
+                <option value="mal+eng" selected>Malayalam + English</option>
+                <option value="mal">Malayalam Only</option>
+                <option value="eng">English Only</option>
+                <option value="mal+eng+hin">Malayalam + English + Hindi</option>
+                <option value="hin+eng">Hindi + English</option>
+                <option value="tam+eng">Tamil + English</option>
+              </select>
+            </div>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.8rem; font-weight:700; color:var(--text-main); cursor:pointer;">
+              <input type="checkbox" id="ocr-enhance-toggle" checked style="width:18px;height:18px;" />
+              Auto Image Clarity Boost
+            </label>
+            <button class="action-btn btn-glow-blue" id="ocr-extract-btn" onclick="extractOCRText()">🔍 EXTRACT TEXT</button>
+            <div class="field-box">
+              <label>Malayalam Font</label>
+              <select id="ml-font" onchange="updateOcrStyle()">
+                <option value="'Noto Sans Malayalam', sans-serif">Noto Sans Malayalam</option>
+                <option value="'Manjari', sans-serif">Manjari</option>
+                <option value="'Gayathri', sans-serif">Gayathri</option>
+                <option value="'Chilanka', cursive">Chilanka</option>
+              </select>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button class="action-btn" onclick="copyExtractedText()">📋 COPY TEXT</button>
+              <button class="action-btn btn-glow-green" onclick="openFullExtractModal()">⤢ EXTRACT VIEW</button>
+            </div>
+          </div>
+
+          <!-- TAB 4: CONVERT & COMPRESS TOOLS -->
+          <div id="tools-convert" style="display:none; flex-direction:column; gap:10px;">
+            <button class="action-btn btn-glow-blue" onclick="fitSelectedToPaper()">📐 FIT ALL TO PAPER</button>
+          </div>
+
+          <!-- TAB 5: SIGN & PROTECT TOOLS -->
+          <div id="tools-security" style="display:none; flex-direction:column; gap:10px;">
+            <div class="field-box">
+              <label>Watermark Text</label>
+              <input type="text" id="wm-input" placeholder="e.g. DiGi HuB Verified">
+            </div>
+            <button class="action-btn btn-glow-blue" onclick="applyWatermark()">🖋️ STAMP WATERMARK</button>
+          </div>
+
+          <!-- PAPER SIZE SELECTOR (DEFAULT A4) + CUSTOM PAPER ADDER (WITH PX, IN, CM, MM) -->
+          <div class="custom-paper-box" id="global-paper-box">
+            <div class="field-box">
+              <label>Paper Size (Default A4)</label>
+              <select id="size-mode" onchange="applyPaperSelection()">
+                <option value="a4" selected>A4 (210 × 297 mm)</option>
+                <option value="a3">A3 (297 × 420 mm)</option>
+                <option value="a6">A6 Landscape (148 × 105 mm)</option>
+                <option value="letter">Letter (8.5 × 11 in)</option>
+              </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr 94px; gap:8px; align-items:end;">
+              <div class="field-box">
+                <label>Width</label>
+                <input type="number" id="custom-w" step="0.1" placeholder="12">
+              </div>
+              <div class="field-box">
+                <label>Height</label>
+                <input type="number" id="custom-h" step="0.1" placeholder="18">
+              </div>
+              <div class="field-box">
+                <label>Unit</label>
+                <select id="custom-unit">
+                  <option value="in">Inch</option>
+                  <option value="cm">CM</option>
+                  <option value="mm">MM</option>
+                  <option value="px">PX</option>
+                </select>
+              </div>
+            </div>
+            <button class="action-btn" onclick="addCustomPaper()">+ ADD PAPER SIZE</button>
+          </div>
+
+          <!-- IMAGE QUALITY SLIDER (DEFAULT 100%) -->
+          <div class="field-box">
+            <label>
+              <span>Image Quality</span>
+              <span id="q-label" style="color:#10b981; font-weight:800;">100%</span>
+            </label>
+            <input type="range" id="q-range" min="15" max="100" value="100" oninput="document.getElementById('q-label').innerText=this.value+'%'">
+          </div>
+
+          <!-- COLOR PROFILE (DEFAULT CMYK) -->
+          <div class="field-box">
+            <label>Color Profile</label>
+            <select id="color-mode">
+              <option value="cmyk" selected>CMYK (Default)</option>
+              <option value="rgb">RGB</option>
+            </select>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:auto;">
+            <button class="action-btn btn-glow-blue" onclick="directPrintSheet()">🖨️ PRINT</button>
+            <button class="action-btn btn-glow-green" onclick="openExportModal()">⬇️ DOWNLOAD</button>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- PRINT PREVIEW MODAL -->
+  <div class="preview-modal-bg" id="print-preview-modal">
+    <div class="preview-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h3 style="font-size:1rem; font-weight:800;">👁️ PRINT PREVIEW (300 DPI)</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="action-btn btn-glow-green" style="padding:8px 14px; min-height:40px;" onclick="closePrintPreviewModal(); directPrintSheet();">🖨️ PRINT NOW</button>
+          <button class="action-btn" style="padding:8px 12px; min-height:40px;" onclick="closePrintPreviewModal()">✕ CLOSE</button>
+        </div>
+      </div>
+      <div class="preview-canvas-holder" id="preview-canvas-holder"></div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN EXTRACT POPUP MODAL -->
+  <div class="extract-modal-bg" id="extract-full-modal">
+    <div class="extract-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h3 style="font-size:1rem; font-weight:800;">📄 EXTRACTED TEXT VIEW</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="action-btn btn-glow-green" style="padding:8px 12px; min-height:40px;" onclick="copyFromFullExtractModal()">📋 COPY ALL</button>
+          <button class="action-btn" style="padding:8px 12px; min-height:40px;" onclick="closeFullExtractModal()">✕ CLOSE</button>
+        </div>
+      </div>
+      <textarea id="extract-modal-textarea" class="ocr-area" style="min-height:320px;"></textarea>
+    </div>
+  </div>
+
+  <!-- DOWNLOAD MODAL -->
+  <div class="modal-bg" id="export-modal">
+    <div class="modal-card">
+      <h3 style="font-size:1.05rem; font-weight:800;">EXPORT &amp; DOWNLOAD</h3>
+      <div class="field-box">
+        <label>Format (Default PDF)</label>
+        <select id="exp-format">
+          <option value="pdf" selected>PDF Document (Default)</option>
+          <option value="jpg">JPG Image</option>
+          <option value="png">PNG Image</option>
+          <option value="txt">Text File (.txt)</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <label>Paper Size</label>
+        <select id="exp-size">
+          <option value="a4" selected>A4 (Default)</option>
+        </select>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button class="action-btn btn-glow-green" onclick="runExport(false)">DOWNLOAD</button>
+        <button class="action-btn btn-glow-blue" onclick="runExport(true)">QUICK A4 PDF</button>
+      </div>
+      <button class="action-btn" onclick="closeExportModal()">CANCEL</button>
+    </div>
+  </div>
+
+  <script>
+    // ================= PWA SERVICE WORKER & INSTALL HANDLER =================
+    let deferredInstallPrompt = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(() => console.log('DiGi HuB PWA Service Worker Registered'))
+          .catch((err) => console.warn('SW registration skipped:', err));
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const installBtn = document.getElementById('install-app-btn');
+      if (installBtn) installBtn.style.display = 'flex';
+    });
+
+    async function installPWAApp() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        document.getElementById('install-app-btn').style.display = 'none';
+      }
+      deferredInstallPrompt = null;
+    }
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // Persistent shared workspace state across all tabs
+    let items = [];
+    let dragIdx = null;
+    let currentTab = 'scan';
+    let showWordBoxes = true;
+
+    const paperCatalog = {
+      a4: { label: 'A4 (210×297 mm)', wMm: 210, hMm: 297, jsFormat: 'a4', orient: 'portrait' },
+      a3: { label: 'A3 (297×420 mm)', wMm: 297, hMm: 420, jsFormat: 'a3', orient: 'portrait' },
+      a6: { label: 'A6 Landscape (148×105 mm)', wMm: 148, hMm: 105, jsFormat: 'a6', orient: 'landscape' },
+      letter: { label: 'Letter (8.5×11 in)', wMm: 215.9, hMm: 279.4, jsFormat: 'letter', orient: 'portrait' }
+    };
+
+    // ================= CANVA STUDIO STATE, GRAPHIC SWITCHES & PASSPORT ENGINE =================
+    let canvaPaperMm = { w: 152.4, h: 101.6, label: '6×4 IN' };
+    let canvaFrames = []; // { id, wMm, hMm, xMm, yMm, rawImg, img, label }
+    let selectedCanvaFrameId = null;
+    let canvaRawSharedImg = null;
+    let capacityAlertTimer = null;
+
+    // Illuminated Graphic Switches State
+    const studioSwitches = {
+      autoBgEnabled: false,
+      faceEnhanceEnabled: false,
+      gridLineEnabled: true,
+      cutBorderEnabled: true
+    };
+    let passportBgColor = '#ffffff';
+
+    function toggleGraphicSwitch(cardId, stateKey, callback) {
+      studioSwitches[stateKey] = !studioSwitches[stateKey];
+      const isOn = studioSwitches[stateKey];
+      const card = document.getElementById(cardId);
+      const stateEl = document.getElementById(cardId + '-state');
+      if (card) {
+        card.classList.toggle('is-on', isOn);
+      }
+      if (stateEl) {
+        if (stateKey === 'autoBgEnabled') stateEl.innerText = isOn ? 'ON (Green LED)' : 'OFF (Original)';
+        if (stateKey === 'faceEnhanceEnabled') stateEl.innerText = isOn ? 'ON (HD Crisp)' : 'OFF (100% Natural)';
+        if (stateKey === 'gridLineEnabled') stateEl.innerText = isOn ? 'ON (Active)' : 'OFF (Hidden)';
+        if (stateKey === 'cutBorderEnabled') stateEl.innerText = isOn ? 'ON (Active)' : 'OFF (Hidden)';
+      }
+      if (typeof callback === 'function') callback();
+    }
+
+    function setPassportBgColor(hex, btnEl) {
+      passportBgColor = hex;
+      const picker = document.getElementById('passport-bg-picker');
+      if (picker) picker.value = hex;
+      document.querySelectorAll('.color-swatch-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+
+      if (!studioSwitches.autoBgEnabled) {
+        toggleGraphicSwitch('sw-auto-bg', 'autoBgEnabled', null);
+      }
+      applyPassportStudioPipeline();
+    }
+
+    // Face-Safe Clarity Enhancement + Smart Passport Background Color Cutout
+    function processPassportImage(sourceImg) {
+      if (!sourceImg) return null;
+      const w = sourceImg.width;
+      const h = sourceImg.height;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(sourceImg, 0, 0, w, h);
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+
+      if (studioSwitches.faceEnhanceEnabled) {
+        const copy = new Uint8ClampedArray(d);
+        const amount = 0.28;
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const idx = (y * w + x) * 4;
+            for (let c = 0; c < 3; c++) {
+              const center = copy[idx + c];
+              const neighbors = (
+                copy[((y - 1) * w + x) * 4 + c] +
+                copy[((y + 1) * w + x) * 4 + c] +
+                copy[(y * w + (x - 1)) * 4 + c] +
+                copy[(y * w + (x + 1)) * 4 + c]
+              ) * 0.25;
+              const sharp = center + (center - neighbors) * amount;
+              d[idx + c] = Math.max(0, Math.min(255, sharp));
+            }
+          }
+        }
+      }
+
+      if (studioSwitches.autoBgEnabled) {
+        const samplePts = [
+          [2, 2], [w - 3, 2], [Math.floor(w / 2), 2],
+          [2, Math.floor(h * 0.25)], [w - 3, Math.floor(h * 0.25)]
+        ];
+        let br = 0, bg = 0, bb = 0;
+        samplePts.forEach(([sx, sy]) => {
+          const pIdx = (Math.max(0, sy) * w + Math.max(0, sx)) * 4;
+          br += d[pIdx];
+          bg += d[pIdx + 1];
+          bb += d[pIdx + 2];
+        });
+        br /= samplePts.length;
+        bg /= samplePts.length;
+        bb /= samplePts.length;
+
+        const cleanHex = passportBgColor.replace('#', '');
+        const tr = parseInt(cleanHex.substring(0, 2), 16) || 255;
+        const tg = parseInt(cleanHex.substring(2, 4), 16) || 255;
+        const tb = parseInt(cleanHex.substring(4, 6), 16) || 255;
+
+        const visited = new Uint8Array(w * h);
+        const queue = new Int32Array(w * h);
+        let head = 0, tail = 0;
+
+        const tol = 58;
+        function isBgMatch(pxIdx) {
+          const dr = d[pxIdx] - br;
+          const dg = d[pxIdx + 1] - bg;
+          const db = d[pxIdx + 2] - bb;
+          return Math.sqrt(dr * dr + dg * dg + db * db) <= tol;
+        }
+
+        for (let x = 0; x < w; x++) {
+          queue[tail++] = x;
+          visited[x] = 1;
+        }
+        for (let y = 0; y < Math.floor(h * 0.85); y++) {
+          const left = y * w;
+          const right = y * w + (w - 1);
+          if (!visited[left]) { visited[left] = 1; queue[tail++] = left; }
+          if (!visited[right]) { visited[right] = 1; queue[tail++] = right; }
+        }
+
+        while (head < tail) {
+          const pos = queue[head++];
+          const pxIdx = pos * 4;
+          if (!isBgMatch(pxIdx)) continue;
+
+          d[pxIdx] = tr;
+          d[pxIdx + 1] = tg;
+          d[pxIdx + 2] = tb;
+          d[pxIdx + 3] = 255;
+
+          const x = pos % w;
+          const y = (pos - x) / w;
+          if (x > 0 && !visited[pos - 1]) { visited[pos - 1] = 1; queue[tail++] = pos - 1; }
+          if (x < w - 1 && !visited[pos + 1]) { visited[pos + 1] = 1; queue[tail++] = pos + 1; }
+          if (y > 0 && !visited[pos - w]) { visited[pos - w] = 1; queue[tail++] = pos - w; }
+          if (y < h - 1 && !visited[pos + w]) { visited[pos + w] = 1; queue[tail++] = pos + w; }
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      const outImg = new Image();
+      outImg.src = canvas.toDataURL('image/png');
+      return outImg;
+    }
+
+    function applyPassportStudioPipeline() {
+      if (!canvaFrames.length) return;
+      let pending = 0;
+      canvaFrames.forEach((f) => {
+        if (!f.rawImg) return;
+        pending++;
+        const processed = processPassportImage(f.rawImg);
+        processed.onload = () => {
+          f.img = processed;
+          pending--;
+          if (pending <= 0) renderCanvaStudio();
+        };
+      });
+      if (pending === 0) renderCanvaStudio();
+    }
+
+    // Unit conversion supporting IN, CM, MM, and PX (at 300 DPI standard print resolution)
+    function toMm(val, unit) {
+      if (unit === 'in') return val * 25.4;
+      if (unit === 'cm') return val * 10;
+      if (unit === 'px') return (val / 300) * 25.4;
+      return val;
+    }
+
+    function showCapacityWarning(maxCount) {
+      const banner = document.getElementById('capacity-warning-banner');
+      document.getElementById('max-capacity-num').innerText = maxCount;
+      banner.style.display = 'block';
+      clearTimeout(capacityAlertTimer);
+      capacityAlertTimer = setTimeout(() => {
+        banner.style.display = 'none';
+      }, 4200);
+    }
+
+    function getCanvaUnitMetrics() {
+      const fw = parseFloat(document.getElementById('canva-frame-w').value) || 3.5;
+      const fh = parseFloat(document.getElementById('canva-frame-h').value) || 4.5;
+      const fUnit = document.getElementById('canva-frame-unit').value;
+      const photoWMm = Math.max(4, toMm(fw, fUnit));
+      const photoHMm = Math.max(4, toMm(fh, fUnit));
+
+      const rawGap = parseFloat(document.getElementById('canva-grid-gap').value);
+      const gridVal = isNaN(rawGap) || rawGap < 0 ? 0 : rawGap;
+      const gUnit = document.getElementById('canva-grid-unit').value;
+      const gapMm = toMm(gridVal, gUnit);
+
+      const cellWMm = photoWMm + gapMm;
+      const cellHMm = photoHMm + gapMm;
+
+      const cols = Math.floor((canvaPaperMm.w + 0.5) / cellWMm);
+      const rows = Math.floor((canvaPaperMm.h + 0.5) / cellHMm);
+      const maxFit = Math.max(0, cols * rows);
+
+      return {
+        fw, fh, fUnit, photoWMm, photoHMm,
+        gridVal, gapMm, cellWMm, cellHMm,
+        cols, rows, maxFit
+      };
+    }
+
+    function recomputeCanvaCapacity() {
+      const m = getCanvaUnitMetrics();
+      const pill = document.getElementById('canva-capacity-pill');
+      if (pill) {
+        pill.innerText = `ഈ പേപ്പറിൽ കൊള്ളാവുന്ന പരമാവധി ഫോട്ടോകൾ: ${m.maxFit} | നിലവിൽ: ${canvaFrames.length}`;
+      }
+      if (canvaFrames.length > m.maxFit) {
+        showCapacityWarning(m.maxFit);
+        canvaFrames = canvaFrames.slice(0, m.maxFit);
+        document.getElementById('canva-target-count').value = m.maxFit;
+      }
+      applyCanvaGridAndAlign();
+    }
+
+    function applyCanvaPaperPreset() {
+      const val = document.getElementById('canva-paper-preset').value;
+      if (val === 'custom') return;
+      const [dims, unit] = val.split('_');
+      const [w, h] = dims.split('x').map(Number);
+      document.getElementById('canva-paper-w').value = w;
+      document.getElementById('canva-paper-h').value = h;
+      document.getElementById('canva-paper-unit').value = unit;
+      updateCanvaPaperSize();
+    }
+
+    function updateCanvaPaperSize() {
+      const wVal = parseFloat(document.getElementById('canva-paper-w').value) || 6;
+      const hVal = parseFloat(document.getElementById('canva-paper-h').value) || 4;
+      const unit = document.getElementById('canva-paper-unit').value;
+      canvaPaperMm = {
+        w: Math.max(10, toMm(wVal, unit)),
+        h: Math.max(10, toMm(hVal, unit)),
+        label: `${wVal}×${hVal} ${unit.toUpperCase()}`
+      };
+      if (currentTab === 'canva') {
+        document.getElementById('paper-badge').innerText = `CANVA PAPER: ${canvaPaperMm.label}`;
+        document.getElementById('sheet-paper-name').innerText = `Canva Sheet: ${canvaPaperMm.label}`;
+      }
+      recomputeCanvaCapacity();
+    }
+
+    function setCanvaFrameCount(desiredCount) {
+      const m = getCanvaUnitMetrics();
+      let count = parseInt(desiredCount) || 1;
+      if (count > m.maxFit) {
+        showCapacityWarning(m.maxFit);
+        count = m.maxFit;
+        document.getElementById('canva-target-count').value = m.maxFit;
+      }
+      while (canvaFrames.length < count) {
+        const id = 'frame_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        canvaFrames.push({
+          id,
+          wMm: m.photoWMm,
+          hMm: m.photoHMm,
+          xMm: 0,
+          yMm: 0,
+          rawImg: canvaRawSharedImg,
+          img: canvaRawSharedImg,
+          label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+        });
+        selectedCanvaFrameId = id;
+      }
+      if (canvaFrames.length > count) {
+        canvaFrames = canvaFrames.slice(0, count);
+      }
+      if (canvaRawSharedImg && (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled)) {
+        applyPassportStudioPipeline();
+      }
+      applyCanvaGridAndAlign();
+    }
+
+    function autoFillMaxCanvaFrames() {
+      const m = getCanvaUnitMetrics();
+      if (m.maxFit <= 0) {
+        showCapacityWarning(0);
+        return;
+      }
+      document.getElementById('canva-target-count').value = m.maxFit;
+      setCanvaFrameCount(m.maxFit);
+      document.getElementById('status-msg').innerText = `Auto-filled ${m.maxFit} photos on ${canvaPaperMm.label}`;
+    }
+
+    function addCanvaFrame() {
+      const m = getCanvaUnitMetrics();
+      if (canvaFrames.length + 1 > m.maxFit) {
+        showCapacityWarning(m.maxFit);
+        document.getElementById('status-msg').innerText = `Limit Reached: Max ${m.maxFit} photos fit`;
+        return;
+      }
+      const id = 'frame_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      canvaFrames.push({
+        id,
+        wMm: m.photoWMm,
+        hMm: m.photoHMm,
+        xMm: Math.max(0, (canvaPaperMm.w - m.photoWMm) / 2),
+        yMm: Math.max(0, (canvaPaperMm.h - m.photoHMm) / 2),
+        rawImg: canvaRawSharedImg,
+        img: canvaRawSharedImg,
+        label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+      });
+      selectedCanvaFrameId = id;
+      document.getElementById('canva-target-count').value = canvaFrames.length;
+      if (canvaRawSharedImg && (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled)) {
+        applyPassportStudioPipeline();
+      }
+      applyCanvaGridAndAlign();
+      document.getElementById('status-msg').innerText = `Added Frame #${canvaFrames.length}`;
+    }
+
+    function setQuickGridGap(val) {
+      document.getElementById('canva-grid-gap').value = val;
+      if (val === 0 && studioSwitches.gridLineEnabled) {
+        toggleGraphicSwitch('sw-grid-line', 'gridLineEnabled', null);
+      } else if (val > 0 && !studioSwitches.gridLineEnabled) {
+        toggleGraphicSwitch('sw-grid-line', 'gridLineEnabled', null);
+      }
+      recomputeCanvaCapacity();
+    }
+
+    function applyCanvaGridAndAlign() {
+      const m = getCanvaUnitMetrics();
+      const gapMm = m.gapMm;
+
+      if (canvaFrames.length > 0) {
+        canvaFrames.forEach(f => {
+          f.wMm = m.photoWMm;
+          f.hMm = m.photoHMm;
+          f.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
+        });
+
+        let rows = [];
+        let currentRow = [];
+        let currentRowW = 0;
+
+        canvaFrames.forEach((f) => {
+          const neededW = currentRow.length === 0 ? f.wMm : currentRowW + gapMm + f.wMm;
+          if (currentRow.length > 0 && neededW > canvaPaperMm.w + 0.5) {
+            rows.push(currentRow);
+            currentRow = [f];
+            currentRowW = f.wMm;
+          } else {
+            currentRow.push(f);
+            currentRowW = neededW;
+          }
+        });
+        if (currentRow.length > 0) rows.push(currentRow);
+
+        const totalH = rows.reduce((acc, r) => acc + Math.max(...r.map(x => x.hMm)), 0) + Math.max(0, rows.length - 1) * gapMm;
+        let curY = Math.max(0, (canvaPaperMm.h - totalH) / 2);
+
+        rows.forEach((r) => {
+          const rowW = r.reduce((acc, x) => acc + x.wMm, 0) + Math.max(0, r.length - 1) * gapMm;
+          const rowH = Math.max(...r.map(x => x.hMm));
+          let curX = Math.max(0, (canvaPaperMm.w - rowW) / 2);
+
+          r.forEach((f) => {
+            f.xMm = curX;
+            f.yMm = curY;
+            curX += f.wMm + gapMm;
+          });
+          curY += rowH + gapMm;
+        });
+      }
+
+      const pill = document.getElementById('canva-capacity-pill');
+      if (pill) {
+        pill.innerText = `ഈ പേപ്പറിൽ കൊള്ളാവുന്ന പരമാവധി ഫോട്ടോകൾ: ${m.maxFit} | നിലവിൽ: ${canvaFrames.length}`;
+      }
+      renderCanvaStudio();
+    }
+
+    function centerCanvaFrames() {
+      if (!canvaFrames.length) return;
+      const minX = Math.min(...canvaFrames.map(f => f.xMm));
+      const minY = Math.min(...canvaFrames.map(f => f.yMm));
+      const maxX = Math.max(...canvaFrames.map(f => f.xMm + f.wMm));
+      const maxY = Math.max(...canvaFrames.map(f => f.yMm + f.hMm));
+      const groupW = maxX - minX;
+      const groupH = maxY - minY;
+      const offsetX = (canvaPaperMm.w - groupW) / 2 - minX;
+      const offsetY = (canvaPaperMm.h - groupH) / 2 - minY;
+
+      canvaFrames.forEach(f => {
+        f.xMm += offsetX;
+        f.yMm += offsetY;
+      });
+      renderCanvaStudio();
+      document.getElementById('status-msg').innerText = 'Centered on Paper';
+    }
+
+    function removeSelectedCanvaFrame() {
+      if (!selectedCanvaFrameId) return;
+      canvaFrames = canvaFrames.filter(f => f.id !== selectedCanvaFrameId);
+      selectedCanvaFrameId = canvaFrames.length ? canvaFrames[canvaFrames.length - 1].id : null;
+      document.getElementById('canva-target-count').value = canvaFrames.length;
+      applyCanvaGridAndAlign();
+    }
+
+    function handleCanvaFrameUpload(fileList) {
+      if (!fileList || !fileList.length) return;
+      if (!canvaFrames.length) {
+        autoFillMaxCanvaFrames();
+      }
+      const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+      if (!files.length) return;
+
+      if (files.length === 1) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const rawImg = new Image();
+          rawImg.onload = () => {
+            canvaRawSharedImg = rawImg;
+            canvaFrames.forEach(f => {
+              f.rawImg = rawImg;
+              f.img = rawImg;
+            });
+            if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
+              applyPassportStudioPipeline();
+            } else {
+              renderCanvaStudio();
+            }
+            document.getElementById('status-msg').innerText = `Photo Placed across ${canvaFrames.length} Frames`;
+          };
+          rawImg.src = ev.target.result;
+        };
+        reader.readAsDataURL(files[0]);
+        return;
+      }
+
+      let startIndex = canvaFrames.findIndex(f => f.id === selectedCanvaFrameId);
+      if (startIndex < 0) startIndex = 0;
+
+      files.forEach((file, i) => {
+        const targetIdx = (startIndex + i) % canvaFrames.length;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const rawImg = new Image();
+          rawImg.onload = () => {
+            canvaFrames[targetIdx].rawImg = rawImg;
+            canvaFrames[targetIdx].img = rawImg;
+            selectedCanvaFrameId = canvaFrames[targetIdx].id;
+            if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
+              applyPassportStudioPipeline();
+            } else {
+              renderCanvaStudio();
+            }
+            document.getElementById('status-msg').innerText = `Photo Placed in Frame #${targetIdx + 1}`;
+          };
+          rawImg.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderCanvaStudio() {
+      const stage = document.getElementById('canva-paper-canvas');
+      const gridLayer = document.getElementById('canva-grid-lines');
+      const monitor = document.getElementById('drop-area');
+      if (!stage) return;
+
+      const isMobile = window.innerWidth <= 900;
+      const isLandscapePaper = canvaPaperMm.w >= canvaPaperMm.h;
+
+      // Dynamic Paper-Adaptive Sizing:
+      // Landscape 6x4 takes compact height so tools rise naturally; Portrait A4/12x18 gets tall clear viewport!
+      const maxDisplayW = isMobile ? Math.min(440, window.innerWidth - 36) : Math.min(640, (window.innerWidth * 0.44));
+      let scalePxPerMm = maxDisplayW / canvaPaperMm.w;
+
+      if (isMobile) {
+        const maxMobilePaperH = isLandscapePaper
+          ? Math.min(230, Math.round(window.innerHeight * 0.30))
+          : Math.min(380, Math.round(window.innerHeight * 0.48));
+        if (canvaPaperMm.h * scalePxPerMm > maxMobilePaperH) {
+          scalePxPerMm = maxMobilePaperH / canvaPaperMm.h;
+        }
+        if (monitor) {
+          monitor.style.maxHeight = isLandscapePaper ? '46vh' : '66vh';
+        }
+      } else {
+        const maxDesktopPaperH = Math.max(320, window.innerHeight - 235);
+        if (canvaPaperMm.h * scalePxPerMm > maxDesktopPaperH) {
+          scalePxPerMm = maxDesktopPaperH / canvaPaperMm.h;
+        }
+      }
+
+      const dispW = Math.round(canvaPaperMm.w * scalePxPerMm);
+      const dispH = Math.round(canvaPaperMm.h * scalePxPerMm);
+
+      stage.style.width = dispW + 'px';
+      stage.style.height = dispH + 'px';
+
+      const m = getCanvaUnitMetrics();
+      const showGrid = studioSwitches.gridLineEnabled && m.gridVal > 0;
+      const useBorder = studioSwitches.cutBorderEnabled;
+
+      if (!showGrid) {
+        gridLayer.style.display = 'none';
+      } else {
+        gridLayer.style.display = 'block';
+        const stepPx = Math.max(8, m.gapMm * scalePxPerMm);
+        gridLayer.style.backgroundImage = `
+          linear-gradient(to right, rgba(2, 132, 199, 0.24) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(2, 132, 199, 0.24) 1px, transparent 1px)
+        `;
+        gridLayer.style.backgroundSize = `${stepPx}px ${stepPx}px`;
+      }
+
+      Array.from(stage.querySelectorAll('.canva-frame-slot')).forEach(el => el.remove());
+
+      const padMm = useBorder ? m.gapMm / 2 : 0;
+
+      canvaFrames.forEach((f, idx) => {
+        const el = document.createElement('div');
+        el.className = 'canva-frame-slot' + (f.id === selectedCanvaFrameId ? ' active-target' : '') + (!useBorder ? ' no-border-gap' : '');
+        el.style.left = ((f.xMm - padMm) * scalePxPerMm) + 'px';
+        el.style.top = ((f.yMm - padMm) * scalePxPerMm) + 'px';
+        el.style.width = ((f.wMm + padMm * 2) * scalePxPerMm) + 'px';
+        el.style.height = ((f.hMm + padMm * 2) * scalePxPerMm) + 'px';
+
+        const badge = document.createElement('div');
+        badge.className = 'canva-frame-badge';
+        badge.innerText = `#${idx + 1}`;
+        el.appendChild(badge);
+
+        const inner = document.createElement('div');
+        inner.className = 'canva-photo-inner';
+        inner.style.width = (f.wMm * scalePxPerMm) + 'px';
+        inner.style.height = (f.hMm * scalePxPerMm) + 'px';
+        if (studioSwitches.autoBgEnabled) {
+          inner.style.background = passportBgColor;
+        }
+
+        if (f.img) {
+          const im = document.createElement('img');
+          im.src = f.img.src;
+          inner.appendChild(im);
+        } else {
+          const ph = document.createElement('div');
+          ph.className = 'canva-frame-placeholder';
+          ph.innerHTML = `#${idx + 1}<br>${f.label}`;
+          inner.appendChild(ph);
+        }
+        el.appendChild(inner);
+
+        let isDragging = false;
+        let startX = 0, startY = 0, origXMm = 0, origYMm = 0;
+
+        el.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          selectedCanvaFrameId = f.id;
+          isDragging = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          origXMm = f.xMm;
+          origYMm = f.yMm;
+          el.setPointerCapture(e.pointerId);
+          Array.from(stage.querySelectorAll('.canva-frame-slot')).forEach(s => s.classList.remove('active-target'));
+          el.classList.add('active-target');
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dxMm = (e.clientX - startX) / scalePxPerMm;
+          const dyMm = (e.clientY - startY) / scalePxPerMm;
+          f.xMm = Math.max(0, Math.min(canvaPaperMm.w - f.wMm, origXMm + dxMm));
+          f.yMm = Math.max(0, Math.min(canvaPaperMm.h - f.hMm, origYMm + dyMm));
+          el.style.left = ((f.xMm - padMm) * scalePxPerMm) + 'px';
+          el.style.top = ((f.yMm - padMm) * scalePxPerMm) + 'px';
+        });
+
+        el.addEventListener('pointerup', (e) => {
+          if (isDragging) {
+            isDragging = false;
+            el.releasePointerCapture(e.pointerId);
+          }
+        });
+
+        stage.appendChild(el);
+      });
+
+      document.getElementById('count-pill').innerText = canvaFrames.length + ' FRAMES';
+    }
+
+    function buildCanvaHighResCanvas() {
+      const pxPerMm = 11.811; // 300 DPI
+      const out = document.createElement('canvas');
+      out.width = Math.round(canvaPaperMm.w * pxPerMm);
+      out.height = Math.round(canvaPaperMm.h * pxPerMm);
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+
+      const m = getCanvaUnitMetrics();
+      const useBorder = studioSwitches.cutBorderEnabled;
+      const padMm = useBorder ? m.gapMm / 2 : 0;
+
+      canvaFrames.forEach((f) => {
+        const dx = f.xMm * pxPerMm;
+        const dy = f.yMm * pxPerMm;
+        const dw = f.wMm * pxPerMm;
+        const dh = f.hMm * pxPerMm;
+
+        if (studioSwitches.autoBgEnabled) {
+          ctx.fillStyle = passportBgColor;
+          ctx.fillRect(dx, dy, dw, dh);
+        }
+
+        if (f.img) {
+          const imgRatio = f.img.width / f.img.height;
+          const frameRatio = dw / dh;
+          let sx = 0, sy = 0, sw = f.img.width, sh = f.img.height;
+          if (imgRatio > frameRatio) {
+            sw = f.img.height * frameRatio;
+            sx = (f.img.width - sw) / 2;
+          } else {
+            sh = f.img.width / frameRatio;
+            sy = (f.img.height - sh) / 2;
+          }
+          ctx.drawImage(f.img, sx, sy, sw, sh, dx, dy, dw, dh);
+        }
+
+        if (useBorder && padMm > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([10, 6]);
+          ctx.strokeRect(
+            (f.xMm - padMm) * pxPerMm,
+            (f.yMm - padMm) * pxPerMm,
+            (f.wMm + padMm * 2) * pxPerMm,
+            (f.hMm + padMm * 2) * pxPerMm
+          );
+          ctx.restore();
+        }
+      });
+      return out;
+    }
+
+    // ================= CANVA PRESET & JSON BACKUP SYSTEM =================
+    function getCanvaPresetsStore() {
+      try {
+        return JSON.parse(localStorage.getItem('digihub_canva_presets_v1') || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveCanvaPreset() {
+      const name = document.getElementById('canva-preset-name').value.trim();
+      if (!name) return alert('Enter a preset name first.');
+      const store = getCanvaPresetsStore();
+      store[name] = {
+        paperPreset: document.getElementById('canva-paper-preset').value,
+        paperW: document.getElementById('canva-paper-w').value,
+        paperH: document.getElementById('canva-paper-h').value,
+        paperUnit: document.getElementById('canva-paper-unit').value,
+        frameW: document.getElementById('canva-frame-w').value,
+        frameH: document.getElementById('canva-frame-h').value,
+        frameUnit: document.getElementById('canva-frame-unit').value,
+        targetCount: document.getElementById('canva-target-count').value,
+        gridGap: document.getElementById('canva-grid-gap').value,
+        gridUnit: document.getElementById('canva-grid-unit').value,
+        passportBgColor
+      };
+      localStorage.setItem('digihub_canva_presets_v1', JSON.stringify(store));
+      document.getElementById('canva-preset-name').value = '';
+      refreshCanvaPresetSelect();
+      document.getElementById('status-msg').innerText = `Saved Preset: ${name}`;
+    }
+
+    function refreshCanvaPresetSelect() {
+      const sel = document.getElementById('canva-saved-presets');
+      if (!sel) return;
+      const store = getCanvaPresetsStore();
+      sel.innerHTML = '<option value="">-- Load Saved Preset --</option>';
+      Object.keys(store).forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.text = k;
+        sel.appendChild(opt);
+      });
+    }
+
+    function loadSelectedCanvaPreset() {
+      const key = document.getElementById('canva-saved-presets').value;
+      if (!key) return;
+      const p = getCanvaPresetsStore()[key];
+      if (!p) return;
+      document.getElementById('canva-paper-preset').value = p.paperPreset || 'custom';
+      document.getElementById('canva-paper-w').value = p.paperW;
+      document.getElementById('canva-paper-h').value = p.paperH;
+      document.getElementById('canva-paper-unit').value = p.paperUnit;
+      document.getElementById('canva-frame-w').value = p.frameW;
+      document.getElementById('canva-frame-h').value = p.frameH;
+      document.getElementById('canva-frame-unit').value = p.frameUnit;
+      document.getElementById('canva-grid-gap').value = p.gridGap;
+      document.getElementById('canva-grid-unit').value = p.gridUnit;
+      if (p.passportBgColor) passportBgColor = p.passportBgColor;
+      updateCanvaPaperSize();
+      setCanvaFrameCount(p.targetCount || 8);
+      document.getElementById('status-msg').innerText = `Loaded Preset: ${key}`;
+    }
+
+    function downloadCanvaPresetsJSON() {
+      const store = getCanvaPresetsStore();
+      const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'DiGi_HuB_Canva_Presets_Backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      document.getElementById('status-msg').innerText = 'JSON Backup Downloaded';
+    }
+
+    function restoreCanvaPresetsJSON(files) {
+      if (!files || !files[0]) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          const merged = { ...getCanvaPresetsStore(), ...imported };
+          localStorage.setItem('digihub_canva_presets_v1', JSON.stringify(merged));
+          refreshCanvaPresetSelect();
+          document.getElementById('status-msg').innerText = 'JSON Presets Restored';
+        } catch (err) {
+          alert('Invalid JSON backup file.');
+        }
+      };
+      reader.readAsText(files[0]);
+    }
+
+    refreshCanvaPresetSelect();
+
+    // ================= PRINT PREVIEW MODAL =================
+    function openPrintPreviewModal() {
+      const holder = document.getElementById('preview-canvas-holder');
+      holder.innerHTML = '';
+
+      if (currentTab === 'canva') {
+        if (!canvaFrames.length) return alert('Add frames and photos in Canva Studio first.');
+        const hiRes = buildCanvaHighResCanvas();
+        const img = document.createElement('img');
+        img.src = hiRes.toDataURL('image/jpeg', 0.95);
+        holder.appendChild(img);
+        document.getElementById('print-preview-modal').style.display = 'flex';
+        return;
+      }
+
+      if (currentTab === 'ocr') {
+        const text = document.getElementById('ocr-text-box').value.trim();
+        if (!text) return alert('Extract or enter text first.');
+        const pre = document.createElement('div');
+        pre.style.cssText = 'background:#ffffff;color:#0f172a;padding:24px;border-radius:8px;max-width:640px;width:100%;white-space:pre-wrap;line-height:1.8;';
+        pre.innerText = text;
+        holder.appendChild(pre);
+        document.getElementById('print-preview-modal').style.display = 'flex';
+        return;
+      }
+
+      if (!items.length) return alert('Upload a file first to preview.');
+      items.forEach(it => {
+        const img = document.createElement('img');
+        img.src = it.canvas.toDataURL('image/jpeg', 0.92);
+        holder.appendChild(img);
+      });
+      document.getElementById('print-preview-modal').style.display = 'flex';
+    }
+
+    function closePrintPreviewModal() {
+      document.getElementById('print-preview-modal').style.display = 'none';
+    }
+
+    // ================= DESKTOP FULL CANVAS EXPAND & MOBILE DROPDOWN =================
+    function toggleDesktopCanvasExpand() {
+      const expanded = document.body.classList.toggle('desktop-canvas-expanded');
+      const btn = document.getElementById('desktop-expand-btn');
+      if (btn) btn.innerText = expanded ? '◫ SHOW PANELS' : '⛶ FULL CANVAS';
+      if (currentTab === 'canva') renderCanvaStudio();
+    }
+
+    function toggleMobile3DDropdown(e) {
+      if (e) e.stopPropagation();
+      document.getElementById('mobile-3d-dropdown-panel').classList.toggle('open');
+    }
+
+    function closeMobile3DDropdown() {
+      const panel = document.getElementById('mobile-3d-dropdown-panel');
+      if (panel) panel.classList.remove('open');
+    }
+
+    document.addEventListener('click', function(e) {
+      const wrap = document.getElementById('header-actions-wrapper');
+      if (wrap && !wrap.contains(e.target)) {
+        closeMobile3DDropdown();
+      }
+    });
+
+    // Stacked Time & Date
+    function updateDateTime() {
+      const now = new Date();
+      document.getElementById('live-clock').innerText = now.toLocaleTimeString('en-US', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+      });
+      document.getElementById('live-date').innerText = now.toLocaleDateString('en-GB', {
+        day: '2-digit', month: 'short', year: 'numeric'
+      });
+    }
+    setInterval(updateDateTime, 1000);
+    updateDateTime();
+
+    // 5-Second Long Press on Logo to Upload Custom Logo
+    const logoTrigger = document.getElementById('brand-logo-trigger');
+    let logoHoldTimer = null;
+
+    function startLogoHold() {
+      logoTrigger.classList.add('pressing');
+      document.getElementById('logo-hint-label').innerText = 'HOLD 5s TO UPLOAD LOGO...';
+      logoHoldTimer = setTimeout(() => {
+        logoTrigger.classList.remove('pressing');
+        document.getElementById('logo-hint-label').innerText = 'PDF EDITOR v5.7 • PWA APP';
+        document.getElementById('logo-file-input').click();
+      }, 5000);
+    }
+
+    function cancelLogoHold() {
+      clearTimeout(logoHoldTimer);
+      logoTrigger.classList.remove('pressing');
+      document.getElementById('logo-hint-label').innerText = 'PDF EDITOR v5.7 • PWA APP';
+    }
+
+    logoTrigger.addEventListener('mousedown', startLogoHold);
+    logoTrigger.addEventListener('touchstart', startLogoHold, { passive: true });
+    ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev => {
+      logoTrigger.addEventListener(ev, cancelLogoHold);
+    });
+
+    function applyCustomLogo(files) {
+      if (!files || !files[0]) return;
+      const url = URL.createObjectURL(files[0]);
+      const img = document.getElementById('custom-logo-img');
+      img.src = url;
+      img.style.display = 'block';
+      document.getElementById('default-logo-svg').style.display = 'none';
+
+      const topImg = document.getElementById('topbar-custom-img');
+      topImg.src = url;
+      topImg.style.display = 'block';
+      document.getElementById('topbar-default-svg').style.display = 'none';
+      document.getElementById('status-msg').innerText = 'Custom Logo Updated';
+    }
+
+    // Day / Night Theme Toggle
+    function toggleDayNight() {
+      const isLight = document.body.classList.toggle('light-theme');
+      document.getElementById('theme-btn').innerHTML = isLight ? '🌙 DARK' : '☀️ LIGHT';
+    }
+
+    // Paper Size Selection & Custom Paper Size Addition (Inch / CM / MM / PX)
+    function applyPaperSelection() {
+      const key = document.getElementById('size-mode').value;
+      const p = paperCatalog[key] || paperCatalog.a4;
+      const monitor = document.getElementById('drop-area');
+      const isMobile = window.innerWidth <= 900;
+      const isLandscape = p.wMm >= p.hMm;
+
+      if (currentTab !== 'canva') {
+        document.getElementById('paper-badge').innerText = `PAPER: ${p.label}`;
+        document.getElementById('sheet-paper-name').innerText = `Active Paper: ${p.label}`;
+      }
+
+      const frame = document.getElementById('paper-sheet-frame');
+      frame.style.aspectRatio = `${p.wMm} / ${p.hMm}`;
+      frame.style.maxWidth = isLandscape ? '760px' : '540px';
+
+      if (isMobile && monitor) {
+        monitor.style.maxHeight = isLandscape ? '46vh' : '64vh';
+      }
+
+      syncExportPaperOptions();
+    }
+
+    function addCustomPaper() {
+      const w = parseFloat(document.getElementById('custom-w').value);
+      const h = parseFloat(document.getElementById('custom-h').value);
+      const unit = document.getElementById('custom-unit').value;
+      if (!w || !h || w <= 0 || h <= 0) {
+        alert('Enter valid width and height.');
+        return;
+      }
+      const wMm = toMm(w, unit);
+      const hMm = toMm(h, unit);
+      const key = `custom_${w}_${h}_${unit}_${Date.now()}`;
+      const label = `${w}×${h} ${unit.toUpperCase()} (${Math.round(wMm)}×${Math.round(hMm)} mm)`;
+      paperCatalog[key] = {
+        label,
+        wMm,
+        hMm,
+        jsFormat: [wMm, hMm],
+        orient: wMm > hMm ? 'landscape' : 'portrait'
+      };
+      const sel = document.getElementById('size-mode');
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.text = label;
+      opt.selected = true;
+      sel.appendChild(opt);
+      applyPaperSelection();
+    }
+
+    function syncExportPaperOptions() {
+      const src = document.getElementById('size-mode');
+      const dst = document.getElementById('exp-size');
+      dst.innerHTML = '';
+      Array.from(src.options).forEach(o => {
+        const copy = document.createElement('option');
+        copy.value = o.value;
+        copy.text = o.text;
+        if (o.value === src.value) copy.selected = true;
+        dst.appendChild(copy);
+      });
+    }
+    applyPaperSelection();
+
+    // Direct Print Function
+    function directPrintSheet() {
+      if (currentTab === 'canva') {
+        if (!canvaFrames.length) return alert('Add frames and photos in Canva Studio first.');
+        const hiRes = buildCanvaHighResCanvas();
+        const w = window.open('', '_blank');
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>DiGi HuB Canva Print</title>
+          <style>
+            @page { size: ${canvaPaperMm.w}mm ${canvaPaperMm.h}mm; margin: 0; }
+            body { margin: 0; padding: 0; }
+            img { width: ${canvaPaperMm.w}mm; height: ${canvaPaperMm.h}mm; display: block; }
+          </style></head><body><img src="${hiRes.toDataURL('image/jpeg', 0.98)}"/></body></html>`);
+        w.document.close();
+        setTimeout(() => w.print(), 500);
+        return;
+      }
+
+      if (currentTab === 'ocr') {
+        const text = document.getElementById('ocr-text-box').value.trim();
+        if (!text) return alert('Extract or enter text before printing.');
+        const w = window.open('', '_blank');
+        w.document.write(`<!DOCTYPE html><html lang="ml"><head><meta charset="UTF-8"><title>DiGi HuB Print</title>
+          <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;600&display=swap" rel="stylesheet">
+          <style>body{font-family:'Noto Sans Malayalam',sans-serif;padding:24px;line-height:1.8;font-size:13pt;white-space:pre-wrap;}</style>
+          </head><body>${text.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</body></html>`);
+        w.document.close();
+        setTimeout(() => w.print(), 500);
+        return;
+      }
+
+      if (!items.length) return alert('Upload a file first to print.');
+      const key = document.getElementById('size-mode').value;
+      const p = paperCatalog[key] || paperCatalog.a4;
+      const w = window.open('', '_blank');
+      const imgTags = items.map(it => `<div class="page"><img src="${it.canvas.toDataURL('image/jpeg', 0.95)}"/></div>`).join('');
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>DiGi HuB Print</title>
+        <style>
+          @page { size: ${p.wMm}mm ${p.hMm}mm; margin: 0; }
+          body { margin: 0; padding: 0; }
+          .page { width: ${p.wMm}mm; height: ${p.hMm}mm; display: flex; align-items: center; justify-content: center; page-break-after: always; }
+          img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        </style></head><body>${imgTags}</body></html>`);
+      w.document.close();
+      setTimeout(() => w.print(), 500);
+    }
+
+    // Mobile Tab & Workspace Behavior
+    function updateMobileLayoutState() {
+      const backBtn = document.getElementById('mobile-back-btn');
+      const isMobile = window.innerWidth <= 900;
+      const isLauncher = document.body.classList.contains('mobile-launcher-only');
+      backBtn.style.display = (isMobile && !isLauncher) ? 'inline-block' : 'none';
+    }
+
+    window.addEventListener('resize', () => {
+      updateMobileLayoutState();
+      if (currentTab === 'canva') renderCanvaStudio();
+      else applyPaperSelection();
+      if (window.innerWidth > 900) {
+        closeMobile3DDropdown();
+        const monitor = document.getElementById('drop-area');
+        if (monitor) monitor.style.maxHeight = '';
+        document.querySelectorAll('.tab-btn-3d').forEach(btn => {
+          btn.style.display = 'flex';
+        });
+      }
+    });
+
+    function showMobileLauncher() {
+      document.body.classList.add('mobile-launcher-only');
+      document.querySelectorAll('.tab-btn-3d').forEach(btn => {
+        btn.style.display = 'flex';
+      });
+      updateMobileLayoutState();
+    }
+
+    function selectTab(tabKey, btnEl) {
+      currentTab = tabKey;
+      document.body.classList.remove('mobile-launcher-only');
+      updateMobileLayoutState();
+
+      document.querySelectorAll('.tab-btn-3d').forEach(b => b.classList.remove('active'));
+      const activeBtn = btnEl || document.querySelector(`.tab-btn-3d[data-tab="${tabKey}"]`);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      if (window.innerWidth <= 900) {
+        document.querySelectorAll('.tab-btn-3d').forEach(btn => {
+          btn.style.display = (btn.dataset.tab === tabKey) ? 'flex' : 'none';
+        });
+      } else {
+        document.querySelectorAll('.tab-btn-3d').forEach(btn => {
+          btn.style.display = 'flex';
+        });
+      }
+
+      const titles = {
+        canva: 'CANVA STUDIO (PASSPORT BG, ENHANCE & GRID)',
+        scan: 'SCAN & PAGE ORGANIZER',
+        idcard: 'ID / PVC CARD MAKER',
+        ocr: 'MULTI-LANGUAGE & MALAYALAM OCR',
+        convert: 'PDF CONVERT & COMPRESS',
+        security: 'SIGN & WATERMARK'
+      };
+      document.getElementById('active-tab-title').innerText = titles[tabKey];
+
+      document.getElementById('stage-canva').style.display = (tabKey === 'canva') ? 'flex' : 'none';
+      document.getElementById('stage-standard').style.display = (tabKey === 'scan' || tabKey === 'convert' || tabKey === 'security') ? 'block' : 'none';
+      document.getElementById('stage-idcard').style.display = (tabKey === 'idcard') ? 'block' : 'none';
+      document.getElementById('stage-ocr').style.display = (tabKey === 'ocr') ? 'flex' : 'none';
+
+      ['canva', 'scan', 'idcard', 'ocr', 'convert', 'security'].forEach(k => {
+        document.getElementById('tools-' + k).style.display = (k === tabKey) ? 'flex' : 'none';
+      });
+
+      document.getElementById('global-paper-box').style.display = (tabKey === 'canva') ? 'none' : 'flex';
+
+      if (tabKey === 'canva') {
+        const frame = document.getElementById('paper-sheet-frame');
+        frame.style.aspectRatio = 'auto';
+        frame.style.maxWidth = '740px';
+        if (!canvaFrames.length) {
+          autoFillMaxCanvaFrames();
+        } else {
+          updateCanvaPaperSize();
+        }
+      } else {
+        applyPaperSelection();
+        renderStage();
+      }
+    }
+
+    async function loadFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      if (currentTab === 'canva') {
+        handleCanvaFrameUpload(fileList);
+        return;
+      }
+
+      document.getElementById('status-msg').innerText = 'Loading...';
+      for (const file of fileList) {
+        if (file.type === 'application/pdf') {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const vp = page.getViewport({ scale: 1.5 });
+            const canvas = document.createElement('canvas');
+            canvas.width = vp.width;
+            canvas.height = vp.height;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+            items.push({ canvas, name: `${file.name}_P${i}`, selected: true, rot: 0, scale: 1 });
+          }
+        } else if (file.type.startsWith('image/')) {
+          const bmp = await createImageBitmap(file);
+          const canvas = document.createElement('canvas');
+          canvas.width = bmp.width;
+          canvas.height = bmp.height;
+          canvas.getContext('2d').drawImage(bmp, 0, 0);
+          items.push({ canvas, name: file.name, selected: true, rot: 0, scale: 1 });
+        }
+      }
+      renderStage();
+      updateMobileLayoutState();
+      document.getElementById('status-msg').innerText = 'Ready';
+    }
+
+    function fitSelectedToPaper() {
+      const key = document.getElementById('size-mode').value;
+      const p = paperCatalog[key] || paperCatalog.a4;
+      const targetW = Math.round(p.wMm * 4);
+      const targetH = Math.round(p.hMm * 4);
+
+      items.forEach(it => {
+        if (!it.selected) return;
+        const fitted = document.createElement('canvas');
+        fitted.width = targetW;
+        fitted.height = targetH;
+        const ctx = fitted.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+
+        const pad = 40;
+        const ratio = Math.min((targetW - pad * 2) / it.canvas.width, (targetH - pad * 2) / it.canvas.height);
+        const drawW = it.canvas.width * ratio;
+        const drawH = it.canvas.height * ratio;
+        const dx = (targetW - drawW) / 2;
+        const dy = (targetH - drawH) / 2;
+        ctx.drawImage(it.canvas, dx, dy, drawW, drawH);
+        it.canvas = fitted;
+        it.scale = 1;
+      });
+      renderStage();
+      document.getElementById('status-msg').innerText = `Fitted to ${p.label}`;
+    }
+
+    function adjustItemScale(idx, delta) {
+      if (!items[idx]) return;
+      items[idx].scale = Math.max(0.4, Math.min(2.0, +(items[idx].scale + delta).toFixed(2)));
+      renderStage();
+    }
+
+    function renderStage() {
+      const welcome = document.getElementById('welcome-box');
+      if (welcome) welcome.style.display = items.length ? 'none' : 'block';
+
+      const grid = document.getElementById('thumb-grid');
+      grid.innerHTML = '';
+      items.forEach((it, idx) => {
+        const card = document.createElement('div');
+        card.className = 'thumb-card' + (it.selected ? ' selected' : '');
+        card.draggable = true;
+
+        const c = document.createElement('canvas');
+        c.width = it.canvas.width;
+        c.height = it.canvas.height;
+        c.getContext('2d').drawImage(it.canvas, 0, 0);
+        c.style.transform = `scale(${it.scale || 1}) rotate(${it.rot}deg)`;
+
+        const nm = document.createElement('div');
+        nm.className = 'thumb-name';
+        nm.innerText = `${idx + 1}. ${it.name} (${Math.round((it.scale || 1) * 100)}%)`;
+
+        const ctrls = document.createElement('div');
+        ctrls.className = 'mini-ctrl-row';
+        const btnPlus = document.createElement('button');
+        btnPlus.className = 'mini-btn';
+        btnPlus.innerText = '+ Resize';
+        btnPlus.onclick = (e) => { e.stopPropagation(); adjustItemScale(idx, 0.1); };
+
+        const btnMinus = document.createElement('button');
+        btnMinus.className = 'mini-btn';
+        btnMinus.innerText = '- Resize';
+        btnMinus.onclick = (e) => { e.stopPropagation(); adjustItemScale(idx, -0.1); };
+
+        ctrls.appendChild(btnPlus);
+        ctrls.appendChild(btnMinus);
+
+        card.appendChild(c);
+        card.appendChild(nm);
+        card.appendChild(ctrls);
+
+        card.onclick = () => { it.selected = !it.selected; renderStage(); };
+        card.ondragstart = () => { dragIdx = idx; };
+        card.ondragover = (e) => e.preventDefault();
+        card.ondrop = (e) => {
+          e.preventDefault();
+          if (dragIdx !== null && dragIdx !== idx) {
+            const moved = items.splice(dragIdx, 1)[0];
+            items.splice(idx, 0, moved);
+            renderStage();
+          }
+        };
+        grid.appendChild(card);
+      });
+
+      const fSlot = document.getElementById('card-front-slot');
+      const bSlot = document.getElementById('card-back-slot');
+      if (items[0]) {
+        fSlot.innerHTML = '';
+        const c1 = document.createElement('canvas');
+        c1.width = items[0].canvas.width; c1.height = items[0].canvas.height;
+        c1.getContext('2d').drawImage(items[0].canvas, 0, 0);
+        fSlot.appendChild(c1);
+      } else {
+        fSlot.innerHTML = '<span style="font-size:0.8rem;">1. FRONT SIDE<br>Upload 1st Photo</span>';
+      }
+      if (items[1]) {
+        bSlot.innerHTML = '';
+        const c2 = document.createElement('canvas');
+        c2.width = items[1].canvas.width; c2.height = items[1].canvas.height;
+        c2.getContext('2d').drawImage(items[1].canvas, 0, 0);
+        bSlot.appendChild(c2);
+      } else {
+        bSlot.innerHTML = '<span style="font-size:0.8rem;">2. BACK SIDE<br>Upload 2nd Photo</span>';
+      }
+
+      const ocrImg = document.getElementById('ocr-preview-img');
+      const ocrWrap = document.getElementById('ocr-img-wrapper');
+      const ocrHint = document.getElementById('ocr-empty-hint');
+      if (items[0]) {
+        ocrImg.src = items[0].canvas.toDataURL('image/png');
+        ocrWrap.style.display = 'inline-block';
+        ocrHint.style.display = 'none';
+      } else {
+        ocrImg.src = '';
+        ocrWrap.style.display = 'none';
+        ocrHint.style.display = 'block';
+        document.getElementById('ocr-word-layer').innerHTML = '';
+      }
+
+      document.getElementById('count-pill').innerText = items.length + ' PAGES';
+    }
+
+    function runAdobeScanWhite() {
+      if (!items.length) return alert('Upload an image first.');
+      items.forEach(it => {
+        if (!it.selected) return;
+        const ctx = it.canvas.getContext('2d');
+        const img = ctx.getImageData(0, 0, it.canvas.width, it.canvas.height);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+          if (lum > 152) {
+            d[i] = 255; d[i+1] = 255; d[i+2] = 255;
+          } else {
+            d[i] = Math.max(0, d[i] * 0.8);
+            d[i+1] = Math.max(0, d[i+1] * 0.8);
+            d[i+2] = Math.max(0, d[i+2] * 0.8);
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      });
+      renderStage();
+      document.getElementById('status-msg').innerText = 'Scan White Applied';
+    }
+
+    function cleanCardBackground() {
+      runAdobeScanWhite();
+      document.getElementById('status-msg').innerText = 'Card Cleaned';
+    }
+
+    function combineCardsOnePage() {
+      if (!items.length) return alert('Upload front & back card photos first.');
+      const out = document.getElementById('merged-id-canvas');
+      const ctx = out.getContext('2d');
+      out.width = 1240;
+      out.height = 1754;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+
+      const w = 680, h = 430, x = (out.width - w) / 2;
+      if (items[0]) {
+        ctx.drawImage(items[0].canvas, x, 220, w, h);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeRect(x, 220, w, h);
+      }
+      if (items[1]) {
+        ctx.drawImage(items[1].canvas, x, 740, w, h);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeRect(x, 740, w, h);
+      }
+      document.getElementById('merged-id-box').style.display = 'block';
+      items = [{ canvas: out, name: 'Merged_ID_Card.pdf', selected: true, rot: 0, scale: 1 }];
+      document.getElementById('status-msg').innerText = 'Merged to 1 Page';
+    }
+
+    function getPreprocessedOcrCanvas(srcCanvas) {
+      const scale = srcCanvas.width < 1200 ? 1.75 : 1.0;
+      const c = document.createElement('canvas');
+      c.width = Math.round(srcCanvas.width * scale);
+      c.height = Math.round(srcCanvas.height * scale);
+      const ctx = c.getContext('2d');
+      ctx.drawImage(srcCanvas, 0, 0, c.width, c.height);
+      const img = ctx.getImageData(0, 0, c.width, c.height);
+      const d = img.data;
+      const contrast = 1.35;
+      const intercept = 128 * (1 - contrast);
+      for (let i = 0; i < d.length; i += 4) {
+        let g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        g = Math.max(0, Math.min(255, g * contrast + intercept));
+        d[i] = d[i + 1] = d[i + 2] = g;
+      }
+      ctx.putImageData(img, 0, 0);
+      return { canvas: c, scale };
+    }
+
+    async function extractOCRText() {
+      if (!items.length) return alert('Upload an image first.');
+      const lang = document.getElementById('ocr-lang').value;
+      const box = document.getElementById('ocr-text-box');
+      const btn = document.getElementById('ocr-extract-btn');
+      const enhance = document.getElementById('ocr-enhance-toggle').checked;
+
+      btn.disabled = true;
+      box.value = 'Extracting text (' + lang + ')... Please wait...';
+      document.getElementById('status-msg').innerText = 'OCR Running...';
+
+      const baseCanvas = items[0].canvas;
+      const prep = enhance ? getPreprocessedOcrCanvas(baseCanvas) : { canvas: baseCanvas, scale: 1.0 };
+
+      try {
+        const res = await Tesseract.recognize(prep.canvas, lang);
+        box.value = (res.data.text || '').trim();
+        renderOcrInteractiveWords(res.data.words || [], baseCanvas.width, baseCanvas.height, prep.scale);
+        document.getElementById('status-msg').innerText = 'OCR Done — Tap/Double-tap words on image or copy text';
+      } catch (e) {
+        box.value = 'OCR Error: ' + e.message;
+        document.getElementById('status-msg').innerText = 'OCR Error';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderOcrInteractiveWords(words, origW, origH, scale) {
+      const layer = document.getElementById('ocr-word-layer');
+      layer.innerHTML = '';
+      if (!words.length || !origW || !origH) return;
+
+      words.forEach((w) => {
+        const clean = (w.text || '').trim();
+        if (!clean) return;
+        const b = w.bbox;
+        const hit = document.createElement('div');
+        hit.className = 'ocr-word-hit';
+        hit.style.left = (((b.x0 / scale) / origW) * 100) + '%';
+        hit.style.top = (((b.y0 / scale) / origH) * 100) + '%';
+        hit.style.width = ((((b.x1 - b.x0) / scale) / origW) * 100) + '%';
+        hit.style.height = ((((b.y1 - b.y0) / scale) / origH) * 100) + '%';
+        hit.dataset.word = clean;
+        hit.title = clean + ' (Click to select, Double-click to copy)';
+
+        hit.addEventListener('click', (e) => {
+          e.stopPropagation();
+          hit.classList.toggle('picked');
+          syncTappedWordInput();
+        });
+
+        hit.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          hit.classList.add('picked');
+          syncTappedWordInput();
+          copyStringDirect(clean);
+          document.getElementById('status-msg').innerText = 'Copied: ' + clean;
+        });
+
+        layer.appendChild(hit);
+      });
+    }
+
+    function syncTappedWordInput() {
+      const picked = document.querySelectorAll('.ocr-word-hit.picked');
+      document.getElementById('ocr-tapped-input').value = Array.from(picked).map(el => el.dataset.word).join(' ');
+    }
+
+    function copyTappedWords() {
+      const val = document.getElementById('ocr-tapped-input').value.trim();
+      if (!val) return;
+      copyStringDirect(val);
+      document.getElementById('status-msg').innerText = 'Selected Words Copied';
+    }
+
+    function clearTappedWords() {
+      document.getElementById('ocr-tapped-input').value = '';
+      document.querySelectorAll('.ocr-word-hit.picked').forEach(el => el.classList.remove('picked'));
+    }
+
+    function toggleOcrWordBoxes() {
+      showWordBoxes = !showWordBoxes;
+      document.getElementById('ocr-word-layer').style.display = showWordBoxes ? 'block' : 'none';
+      document.getElementById('ocr-boxes-toggle').innerText = showWordBoxes ? 'Boxes: ON' : 'Boxes: OFF';
+    }
+
+    function copyStringDirect(str) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).catch(() => {});
+      } else {
+        const tmp = document.createElement('textarea');
+        tmp.value = str;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+      }
+    }
+
+    function updateOcrStyle() {
+      const font = document.getElementById('ml-font').value;
+      document.getElementById('ocr-text-box').style.fontFamily = font;
+      document.getElementById('extract-modal-textarea').style.fontFamily = font;
+    }
+
+    function copyExtractedText() {
+      const box = document.getElementById('ocr-text-box');
+      box.select();
+      copyStringDirect(box.value);
+      document.getElementById('status-msg').innerText = 'Copied';
+    }
+
+    function openFullExtractModal() {
+      const src = document.getElementById('ocr-text-box');
+      const dst = document.getElementById('extract-modal-textarea');
+      dst.value = src.value;
+      dst.style.fontFamily = document.getElementById('ml-font').value;
+      document.getElementById('extract-full-modal').style.display = 'flex';
+    }
+
+    function closeFullExtractModal() {
+      document.getElementById('ocr-text-box').value = document.getElementById('extract-modal-textarea').value;
+      document.getElementById('extract-full-modal').style.display = 'none';
+    }
+
+    function copyFromFullExtractModal() {
+      const dst = document.getElementById('extract-modal-textarea');
+      dst.select();
+      copyStringDirect(dst.value);
+      document.getElementById('status-msg').innerText = 'Copied All Text';
+    }
+
+    function applyWatermark() {
+      const txt = document.getElementById('wm-input').value.trim();
+      if (!txt || !items.length) return alert('Enter watermark text and upload a file.');
+      items.forEach(it => {
+        if (!it.selected) return;
+        const ctx = it.canvas.getContext('2d');
+        ctx.save();
+        ctx.font = 'bold 36px Poppins, sans-serif';
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.28)';
+        ctx.translate(it.canvas.width / 2, it.canvas.height / 2);
+        ctx.rotate(-Math.PI / 6);
+        ctx.textAlign = 'center';
+        ctx.fillText(txt, 0, 0);
+        ctx.restore();
+      });
+      renderStage();
+      document.getElementById('status-msg').innerText = 'Watermark Stamped';
+    }
+
+    function rotatePages() {
+      items.forEach(it => { if (it.selected) it.rot = (it.rot + 90) % 360; });
+      renderStage();
+    }
+
+    function deletePages() {
+      items = items.filter(it => !it.selected);
+      renderStage();
+      updateMobileLayoutState();
+    }
+
+    function resetWorkspace() {
+      if (currentTab === 'canva') {
+        canvaFrames = [];
+        canvaRawSharedImg = null;
+        selectedCanvaFrameId = null;
+        document.getElementById('canva-target-count').value = 0;
+        renderCanvaStudio();
+        document.getElementById('status-msg').innerText = 'Canva Sheet Cleared';
+        return;
+      }
+      items = [];
+      document.getElementById('merged-id-box').style.display = 'none';
+      document.getElementById('ocr-tapped-input').value = '';
+      document.getElementById('ocr-word-layer').innerHTML = '';
+      renderStage();
+      updateMobileLayoutState();
+      document.getElementById('status-msg').innerText = 'Cleared';
+    }
+
+    function openExportModal() {
+      syncExportPaperOptions();
+      document.getElementById('export-modal').style.display = 'flex';
+    }
+
+    function closeExportModal() {
+      document.getElementById('export-modal').style.display = 'none';
+    }
+
+    function runExport(quickA4) {
+      const fmt = quickA4 ? 'pdf' : document.getElementById('exp-format').value;
+      const clr = document.getElementById('color-mode').value.toUpperCase();
+      const q = document.getElementById('q-range').value / 100;
+
+      if (currentTab === 'canva') {
+        if (!canvaFrames.length) {
+          alert('Add at least one frame in Canva Studio.');
+          closeExportModal();
+          return;
+        }
+        const hiResCanvas = buildCanvaHighResCanvas();
+        if (fmt === 'jpg' || fmt === 'png') {
+          const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+          const a = document.createElement('a');
+          a.href = hiResCanvas.toDataURL(mime, q);
+          a.download = `DiGi_HuB_Canva_${canvaPaperMm.label.replace(/\s+/g,'_')}_${clr}.${fmt}`;
+          a.click();
+          closeExportModal();
+          document.getElementById('status-msg').innerText = `Exported (${clr})`;
+          return;
+        }
+        const { jsPDF } = window.jspdf;
+        const orient = canvaPaperMm.w > canvaPaperMm.h ? 'landscape' : 'portrait';
+        const doc = new jsPDF({ orientation: orient, unit: 'mm', format: [canvaPaperMm.w, canvaPaperMm.h] });
+        const imgData = hiResCanvas.toDataURL('image/jpeg', q);
+        doc.addImage(imgData, 'JPEG', 0, 0, canvaPaperMm.w, canvaPaperMm.h, undefined, 'FAST');
+        doc.save(`DiGi_HuB_Canva_${canvaPaperMm.label.replace(/\s+/g,'_')}_${clr}.pdf`);
+        closeExportModal();
+        document.getElementById('status-msg').innerText = `Exported PDF (${clr})`;
+        return;
+      }
+
+      const szKey = quickA4 ? 'a4' : document.getElementById('exp-size').value;
+      const p = paperCatalog[szKey] || paperCatalog.a4;
+
+      if (fmt === 'txt') {
+        const blob = new Blob([document.getElementById('ocr-text-box').value], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'DiGi_HuB_OCR_Text.txt';
+        a.click();
+        closeExportModal();
+        return;
+      }
+
+      if (!items.length) {
+        alert('No files to download.');
+        closeExportModal();
+        return;
+      }
+
+      if (fmt === 'jpg' || fmt === 'png') {
+        const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+        items.forEach((it, i) => {
+          const a = document.createElement('a');
+          a.href = it.canvas.toDataURL(mime, q);
+          a.download = `DiGi_HuB_Page_${i + 1}_${clr}.${fmt}`;
+          a.click();
+        });
+        closeExportModal();
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: p.orient, unit: 'mm', format: p.jsFormat });
+      items.forEach((it, i) => {
+        if (i > 0) doc.addPage();
+        const imgData = it.canvas.toDataURL('image/jpeg', q);
+        doc.addImage(imgData, 'JPEG', 0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight(), undefined, 'FAST');
+      });
+      doc.save(`DiGi_HuB_PRO_${szKey.toUpperCase()}_${clr}.pdf`);
+      closeExportModal();
+      document.getElementById('status-msg').innerText = 'Downloaded';
+    }
+
+    const dropEl = document.getElementById('drop-area');
+    dropEl.ondragover = (e) => e.preventDefault();
+    dropEl.ondrop = (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files.length) loadFiles(e.dataTransfer.files);
+    };
+  </script>
+</body>
+</html>
