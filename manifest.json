@@ -1,23 +1,22 @@
 {
-  "name": "DiGi Canva PDF Pro",
-  "short_name": "DiGi Canva Pro",
-  "description": "DiGi Canva PDF Pro — Dynamic Paper Screen, Canva Studio, ID Card Maker & Malayalam OCR PWA App",
+  "name": "PDF Canva Editor",
+  "short_name": "PDF Canva",
+  "description": "PDF Canva Editor PRO \u2014 Studio, Scan, ID Card, Malayalam OCR & Special Work",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#070b14",
-  "theme_color": "#10b981",
-  "categories": ["productivity", "utilities", "photo"],
+  "theme_color": "#0284c7",
   "icons": [
     {
-      "src": "digi-canva-pdf-pro-192-v2.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "digi-canva-pdf-pro-512-v2.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
