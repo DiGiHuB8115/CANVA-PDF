@@ -5326,6 +5326,385 @@
       document.getElementById('status-msg').innerText = `${collectedImgs.length} PDF/ഫോട്ടോ പേജുകൾ ${totalPages} ഷീറ്റുകളിലായി ചേർത്തു.`;
     };
 
+  
+    // =========================================================================
+    // v6.7 PATCH:
+    // 1) Non-destructive Target Count Backup (Reducing count hides tail frames
+    //    into a backup pool instead of deleting photos; increasing count restores
+    //    the exact original photos back in order!)
+    // 2) Per-Photo Delete (✕) Button on each frame with Yes/No confirmation;
+    //    confirming permanently deletes that photo and auto-reflows remaining
+    //    photos forward to fill the gap (Top-Left Zero-Waste order).
+    // 3) Multi-Page Prev/Next Navigation Bar (easily flip between Page 1, 2, ...
+    //    plus "Show All Pages" toggle without losing any photo).
+    // (Preserves 100% of existing UI, CSS, tabs, presets & features!)
+    // =========================================================================
+
+    let canvaBackupFrames = [];       // Preserves hidden frames when target count is lowered
+    let canvaActivePageView = 1;      // 1-indexed current page view
+    let canvaShowAllPages = false;    // false = paginated Prev/Next view, true = stacked all pages
+
+    // Inject lightweight styles ONLY for the new Delete button & Page Nav bar
+    (function injectV67Styles() {
+      if (document.getElementById('v67-styles')) return;
+      const st = document.createElement('style');
+      st.id = 'v67-styles';
+      st.textContent = `
+        .canva-frame-del-btn {
+          position: absolute;
+          top: 3px;
+          right: 3px;
+          width: 22px;
+          height: 22px;
+          border-radius: 50%;
+          border: 1.5px solid #ffffff;
+          background: rgba(220, 38, 38, 0.92);
+          color: #ffffff;
+          font-size: 12px;
+          font-weight: 900;
+          line-height: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          z-index: 20;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+          padding: 0;
+        }
+        .canva-frame-del-btn:hover {
+          background: #b91c1c;
+          transform: scale(1.1);
+        }
+        .canva-page-nav-bar {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          background: rgba(15, 23, 42, 0.90);
+          border: 1px solid rgba(56, 189, 248, 0.45);
+          padding: 6px 12px;
+          border-radius: 12px;
+          margin: 6px 0 4px;
+          width: 100%;
+          max-width: 520px;
+          z-index: 15;
+        }
+        body.light-theme .canva-page-nav-bar {
+          background: #f1f5f9;
+          border-color: #0284c7;
+        }
+        .canva-nav-btn {
+          padding: 6px 12px;
+          border-radius: 8px;
+          border: 1px solid rgba(56, 189, 248, 0.55);
+          background: linear-gradient(135deg, #0ea5e9, #0284c7);
+          color: #ffffff;
+          font-size: 0.76rem;
+          font-weight: 800;
+          cursor: pointer;
+          min-height: 32px;
+        }
+        .canva-nav-btn:disabled {
+          opacity: 0.42;
+          cursor: not-allowed;
+        }
+        .canva-nav-indicator {
+          font-size: 0.78rem;
+          font-weight: 800;
+          color: #f8fafc;
+          padding: 0 6px;
+        }
+        body.light-theme .canva-nav-indicator {
+          color: #0f172a;
+        }
+        .canva-nav-toggle {
+          padding: 5px 10px;
+          border-radius: 8px;
+          border: 1px solid #94a3b8;
+          background: rgba(255,255,255,0.12);
+          color: #38bdf8;
+          font-size: 0.72rem;
+          font-weight: 800;
+          cursor: pointer;
+        }
+        body.light-theme .canva-nav-toggle {
+          background: #e2e8f0;
+          color: #0369a1;
+        }
+      `;
+      document.head.appendChild(st);
+    })();
+
+    // Delete a single frame with Yes/No confirmation and auto-reflow
+    function deleteSingleCanvaFrameWithConfirm(frameId) {
+      const idx = canvaFrames.findIndex(f => f.id === frameId);
+      if (idx === -1) return;
+      const ok = confirm(`ഈ ഫോട്ടോ (#${idx + 1}) ഡിലീറ്റ് ചെയ്യണോ? (Yes = Delete, No = Cancel)`);
+      if (!ok) return;
+
+      canvaFrames.splice(idx, 1);
+
+      // Keep target count synchronized with visible frames
+      const tc = document.getElementById('canva-target-count');
+      if (tc) tc.value = canvaFrames.length;
+
+      // Also adjust selected frame id safely
+      if (selectedCanvaFrameId === frameId) {
+        selectedCanvaFrameId = canvaFrames[idx]?.id || canvaFrames[idx - 1]?.id || null;
+      }
+
+      // If current page became empty, step back to the previous page
+      const m = getCanvaUnitMetrics();
+      const perPage = Math.max(1, m.maxFit || 1);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      if (canvaActivePageView > totalPages) canvaActivePageView = totalPages;
+
+      applyCanvaGridAndAlign();
+      document.getElementById('status-msg').innerText = `ഫോട്ടോ #${idx + 1} ഡിലീറ്റ് ചെയ്തു — ബാക്കി ഫോട്ടോകൾ ഓട്ടോമാറ്റിക് ആയി ഫിറ്റ് ചെയ്തു.`;
+    }
+
+    // Override setCanvaFrameCount so lowering count BACKS UP hidden frames
+    // and raising count RESTORES those exact original frames!
+    setCanvaFrameCount = function(desiredCount) {
+      const m = getCanvaUnitMetrics();
+      const count = Math.max(1, parseInt(desiredCount) || 1);
+
+      if (count < canvaFrames.length) {
+        // Save trimmed tail frames to backup (prepend so LIFO order restores 1-to-1)
+        const removed = canvaFrames.splice(count);
+        canvaBackupFrames = removed.concat(canvaBackupFrames);
+      } else if (count > canvaFrames.length) {
+        while (canvaFrames.length < count) {
+          if (canvaBackupFrames.length > 0) {
+            // Restore original photo frame exactly as it was!
+            const restored = canvaBackupFrames.shift();
+            restored.wMm = m.photoWMm;
+            restored.hMm = m.photoHMm;
+            restored.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
+            canvaFrames.push(restored);
+            selectedCanvaFrameId = restored.id;
+          } else {
+            // Only create a new slot if backup pool is empty
+            const id = 'frame_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+            canvaFrames.push({
+              id,
+              wMm: m.photoWMm,
+              hMm: m.photoHMm,
+              xMm: 0,
+              yMm: 0,
+              rawImg: canvaRawSharedImg,
+              img: canvaRawSharedImg,
+              label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+            });
+            selectedCanvaFrameId = id;
+          }
+        }
+      }
+
+      const tc = document.getElementById('canva-target-count');
+      if (tc) tc.value = canvaFrames.length;
+
+      const perPage = Math.max(1, m.maxFit || 1);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      if (canvaActivePageView > totalPages) canvaActivePageView = totalPages;
+
+      if (canvaRawSharedImg && (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled)) {
+        applyPassportStudioPipeline();
+      }
+      applyCanvaGridAndAlign();
+    };
+
+    // Override addCanvaFrame so clicking "+ 1 PHOTO FRAME" restores from backup first if available
+    addCanvaFrame = function() {
+      const m = getCanvaUnitMetrics();
+      if (canvaBackupFrames.length > 0) {
+        const restored = canvaBackupFrames.shift();
+        restored.wMm = m.photoWMm;
+        restored.hMm = m.photoHMm;
+        restored.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
+        canvaFrames.push(restored);
+        selectedCanvaFrameId = restored.id;
+      } else {
+        const id = 'frame_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        canvaFrames.push({
+          id,
+          wMm: m.photoWMm,
+          hMm: m.photoHMm,
+          xMm: 0,
+          yMm: 0,
+          rawImg: canvaRawSharedImg,
+          img: canvaRawSharedImg,
+          label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+        });
+        selectedCanvaFrameId = id;
+      }
+      document.getElementById('canva-target-count').value = canvaFrames.length;
+      const perPage = Math.max(1, m.maxFit || 1);
+      canvaActivePageView = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      applyCanvaGridAndAlign();
+      document.getElementById('status-msg').innerText = `Frame #${canvaFrames.length} ചേർത്തു`;
+    };
+
+    // Override removeSelectedCanvaFrame to use Yes/No confirmation & auto-reflow
+    removeSelectedCanvaFrame = function() {
+      if (!selectedCanvaFrameId) return;
+      deleteSingleCanvaFrameWithConfirm(selectedCanvaFrameId);
+    };
+
+    // Clear backup pool only when user explicitly clicks CLEAR ALL
+    const _v66ResetWorkspace = resetWorkspace;
+    resetWorkspace = function() {
+      if (currentTab === 'canva') {
+        canvaBackupFrames = [];
+        canvaActivePageView = 1;
+      }
+      _v66ResetWorkspace();
+    };
+
+    // Ensure fresh uploads reset the backup pool and go to page 1
+    const _v66HandleCanvaFrameUpload = handleCanvaFrameUpload;
+    handleCanvaFrameUpload = async function(fileList) {
+      if (fileList && fileList.length > 0) {
+        canvaBackupFrames = [];
+        canvaActivePageView = 1;
+      }
+      return _v66HandleCanvaFrameUpload(fileList);
+    };
+
+    // Page navigation helpers
+    function canvaGoPrevPage() {
+      if (canvaActivePageView > 1) {
+        canvaActivePageView--;
+        renderCanvaStudio();
+      }
+    }
+    function canvaGoNextPage() {
+      const m = getCanvaUnitMetrics();
+      const perPage = Math.max(1, m.maxFit || 1);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      if (canvaActivePageView < totalPages) {
+        canvaActivePageView++;
+        renderCanvaStudio();
+      }
+    }
+    function toggleCanvaShowAllPages() {
+      canvaShowAllPages = !canvaShowAllPages;
+      renderCanvaStudio();
+    }
+
+    // Override renderCanvaStudio to:
+    //  - Show a delete (✕) button on every photo frame (single & multi-page)
+    //  - Provide Prev / Next Page Navigation bar when there are multiple pages
+    //  - Allow toggling between single-page flip view and all-pages scroll view
+    const _v66RenderCanvaStudio = renderCanvaStudio;
+    renderCanvaStudio = function() {
+      _v66RenderCanvaStudio();
+
+      const stage = document.getElementById('canva-paper-canvas');
+      const wrap = document.getElementById('stage-canva');
+      if (!stage || !wrap) return;
+
+      const m = getCanvaUnitMetrics();
+      const perPage = Math.max(1, m.maxFit || 1);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      if (canvaActivePageView > totalPages) canvaActivePageView = totalPages;
+      if (canvaActivePageView < 1) canvaActivePageView = 1;
+
+      // Remove old nav bar if any
+      let navBar = document.getElementById('canva-page-nav-bar');
+      if (totalPages <= 1) {
+        if (navBar) navBar.remove();
+        // Attach delete (✕) button to every frame in single-page view
+        Array.from(stage.querySelectorAll('.canva-frame-slot')).forEach((el, idx) => {
+          const f = canvaFrames[idx];
+          if (!f || el.querySelector('.canva-frame-del-btn')) return;
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'canva-frame-del-btn';
+          delBtn.innerText = '✕';
+          delBtn.title = 'Delete this photo';
+          delBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteSingleCanvaFrameWithConfirm(f.id);
+          });
+          el.appendChild(delBtn);
+        });
+        return;
+      }
+
+      // Multi-page: build or update Navigation Bar right after the capacity pill
+      if (!navBar) {
+        navBar = document.createElement('div');
+        navBar.id = 'canva-page-nav-bar';
+        navBar.className = 'canva-page-nav-bar';
+        const pill = document.getElementById('canva-capacity-pill');
+        if (pill && pill.nextSibling) wrap.insertBefore(navBar, pill.nextSibling);
+        else wrap.appendChild(navBar);
+      }
+
+      navBar.innerHTML = '';
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'canva-nav-btn';
+      prevBtn.innerText = '◀ PREV PAGE';
+      prevBtn.disabled = canvaShowAllPages || canvaActivePageView <= 1;
+      prevBtn.onclick = canvaGoPrevPage;
+
+      const indicator = document.createElement('span');
+      indicator.className = 'canva-nav-indicator';
+      indicator.innerText = canvaShowAllPages
+        ? `ALL ${totalPages} PAGES`
+        : `PAGE ${canvaActivePageView} / ${totalPages}`;
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'canva-nav-btn';
+      nextBtn.innerText = 'NEXT PAGE ▶';
+      nextBtn.disabled = canvaShowAllPages || canvaActivePageView >= totalPages;
+      nextBtn.onclick = canvaGoNextPage;
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'canva-nav-toggle';
+      toggleBtn.innerText = canvaShowAllPages ? 'Single Page View' : 'Show All Pages';
+      toggleBtn.onclick = toggleCanvaShowAllPages;
+
+      navBar.appendChild(prevBtn);
+      navBar.appendChild(indicator);
+      navBar.appendChild(nextBtn);
+      navBar.appendChild(toggleBtn);
+
+      // Attach delete (✕) button and apply pagination visibility to multi-page stack
+      const stack = document.getElementById('canva-multi-pages-stack');
+      if (stack) {
+        const blocks = Array.from(stack.querySelectorAll('.canva-page-block'));
+        blocks.forEach((block, pIdx) => {
+          const isVisible = canvaShowAllPages || (pIdx + 1 === canvaActivePageView);
+          block.style.display = isVisible ? 'flex' : 'none';
+
+          const slots = Array.from(block.querySelectorAll('.canva-frame-slot'));
+          slots.forEach((el, idxInPage) => {
+            const globalIdx = pIdx * perPage + idxInPage;
+            const f = canvaFrames[globalIdx];
+            if (!f || el.querySelector('.canva-frame-del-btn')) return;
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'canva-frame-del-btn';
+            delBtn.innerText = '✕';
+            delBtn.title = 'Delete this photo';
+            delBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+            delBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              deleteSingleCanvaFrameWithConfirm(f.id);
+            });
+            el.appendChild(delBtn);
+          });
+        });
+      }
+    };
+
   </script>
 </body>
 </html>
