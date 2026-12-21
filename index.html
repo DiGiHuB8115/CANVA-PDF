@@ -1824,6 +1824,15 @@
               </svg>
               <span class="hw-3d-text">PRINT</span>
             </button>
+
+            <button class="btn-3d-hardware" style="background: linear-gradient(180deg, #fbbf24 0%, #d97706 55%, #b45309 100%); box-shadow: 0 6px 0 #78350f, 0 10px 18px rgba(217, 119, 6, 0.45), inset 0 2px 2px rgba(255,255,255,0.65), inset 0 -2px 3px rgba(0,0,0,0.35);" onclick="quickTopDownloadExactPaper()" title="Download Exact Paper Size PDF">
+              <svg class="hw-3d-svg" width="32" height="32" viewBox="0 0 48 48" fill="none">
+                <path d="M5 30L11 23H37L43 30V39C43 41.2 41.2 43 39 43H9C6.8 43 5 41.2 5 39V30Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1.6"/>
+                <rect x="13" y="36" width="22" height="3" rx="1.5" fill="#d97706"/>
+                <path d="M24 30L12 17H19V5H29V17H36L24 30Z" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5" stroke-linejoin="round"/>
+              </svg>
+              <span class="hw-3d-text">DOWNLOAD</span>
+            </button>
           </div>
 
           <button class="mobile-3d-dropdown-btn" onclick="toggleMobile3DDropdown(event)" aria-label="3D Print & Upload Menu">
@@ -1865,6 +1874,8 @@
                 <span class="hw-3d-text">PRINT</span>
               </button>
             </div>
+
+            <button class="action-btn btn-glow-amber" style="min-height:42px; width:100%;" onclick="quickTopDownloadExactPaper(); closeMobile3DDropdown();">⬇️ DOWNLOAD PDF (EXACT SIZE)</button>
 
             <button class="theme-toggle-btn" onclick="toggleDayNight(); closeMobile3DDropdown();">☀️ LIGHT / 🌙 DARK</button>
             <button class="action-btn" style="min-height:42px;" onclick="resetWorkspace(); closeMobile3DDropdown();">🗑️ CLEAR ALL</button>
@@ -1911,7 +1922,7 @@
                 <div class="canva-paper-canvas" id="canva-paper-canvas">
                   <div class="canva-grid-lines" id="canva-grid-lines"></div>
                 </div>
-                <input type="file" id="canva-frame-file-input" accept="image/*,application/pdf,.pdf" multiple style="display:none;" onchange="handleCanvaFrameUpload(this.files)" />
+                <input type="file" id="canva-frame-file-input" accept="image/*,application/pdf" multiple style="display:none;" onchange="handleCanvaFrameUpload(this.files)" />
               </div>
 
               <div id="stage-standard">
@@ -2236,7 +2247,7 @@
               </div>
             </div>
 
-            <button class="action-btn btn-glow-blue" onclick="document.getElementById('canva-frame-file-input').click()">🖼️ UPLOAD PHOTO / PDF TO FRAMES</button>
+            <button class="action-btn btn-glow-blue" onclick="document.getElementById('canva-frame-file-input').click()">🖼️ UPLOAD PHOTO TO FRAMES</button>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
               <button class="action-btn" onclick="centerCanvaFrames()">🎯 CENTER ALL</button>
               <button class="action-btn" onclick="removeSelectedCanvaFrame()">🗑️ DEL FRAME</button>
@@ -4697,330 +4708,60 @@
 
     let canvaUploadedQueue = [];
 
-    function isCanvaPdfFile(file) {
-      return file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''));
-    }
+    const _origHandleCanvaFrameUpload = handleCanvaFrameUpload;
+    handleCanvaFrameUpload = function(fileList) {
+      if (!fileList || !fileList.length) return;
+      const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+      if (!files.length) return;
+      const m = getCanvaUnitMetrics();
+      const perPage = Math.max(1, m.maxFit || 1);
 
-    async function readCanvaFileToImages(file, onProgress) {
-      const imgs = [];
-      if (isCanvaPdfFile(file)) {
-        const buf = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-        for (let p = 1; p <= pdf.numPages; p++) {
-          if (onProgress) onProgress(`Converting ${file.name} (Page ${p}/${pdf.numPages})...`);
-          const page = await pdf.getPage(p);
-          const vp = page.getViewport({ scale: 2.0 });
-          const c = document.createElement('canvas');
-          c.width = Math.ceil(vp.width);
-          c.height = Math.ceil(vp.height);
-          const ctx = c.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, c.width, c.height);
-          await page.render({ canvasContext: ctx, viewport: vp }).promise;
-          const dataUrl = c.toDataURL('image/jpeg', 0.92);
-          c.width = 0;
-          c.height = 0;
-          if (page.cleanup) page.cleanup();
-
-          const img = await new Promise((resolve, reject) => {
-            const im = new Image();
-            im.onload = () => resolve(im);
-            im.onerror = reject;
-            im.src = dataUrl;
-          });
-          imgs.push(img);
-        }
-      } else if (file && file.type.startsWith('image/')) {
-        const dataUrl = await new Promise((resolve, reject) => {
+      if (files.length > 1) {
+        canvaUploadedQueue = [];
+        let loaded = 0;
+        files.forEach((file, idx) => {
           const reader = new FileReader();
-          reader.onload = (ev) => resolve(ev.target.result);
-          reader.onerror = reject;
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              canvaUploadedQueue[idx] = img;
+              loaded++;
+              if (loaded === files.length) {
+                const pagesNeeded = Math.max(1, Math.ceil(canvaUploadedQueue.length / perPage));
+                const totalSlots = pagesNeeded * perPage;
+                document.getElementById('canva-target-count').value = totalSlots;
+                canvaFrames = [];
+                for (let i = 0; i < totalSlots; i++) {
+                  const id = 'frame_' + Date.now() + '_' + i;
+                  const rawImg = canvaUploadedQueue[i] || null;
+                  canvaFrames.push({
+                    id,
+                    wMm: m.photoWMm,
+                    hMm: m.photoHMm,
+                    xMm: 0,
+                    yMm: 0,
+                    rawImg,
+                    img: rawImg,
+                    label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+                  });
+                }
+                selectedCanvaFrameId = canvaFrames[0] ? canvaFrames[0].id : null;
+                if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
+                  applyPassportStudioPipeline();
+                } else {
+                  applyCanvaGridAndAlign();
+                }
+                document.getElementById('status-msg').innerText = `Loaded ${files.length} photos across ${pagesNeeded} page(s)`;
+              }
+            };
+            img.src = ev.target.result;
+          };
           reader.readAsDataURL(file);
         });
-        const img = await new Promise((resolve, reject) => {
-          const im = new Image();
-          im.onload = () => resolve(im);
-          im.onerror = reject;
-          im.src = dataUrl;
-        });
-        imgs.push(img);
-      }
-      return imgs;
-    }
-
-    // Override recomputeCanvaCapacity so uploaded multi-page photo/PDF sets are NOT truncated
-    recomputeCanvaCapacity = function() {
-      const m = getCanvaUnitMetrics();
-      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / Math.max(1, m.maxFit || 1)));
-      const pill = document.getElementById('canva-capacity-pill');
-      if (pill) {
-        pill.innerText = `ഈ പേപ്പറിൽ കൊള്ളാവുന്ന പരമാവധി ഫോട്ടോകൾ: ${m.maxFit} | നിലവിൽ: ${canvaFrames.length} | പേജുകൾ: ${totalPages}`;
-      }
-      applyCanvaGridAndAlign();
-    };
-
-    // Top-left aligned, column-first (1 top-left, 2 below it, 3 top-next-col, 4 below it) — zero wasted paper
-    applyCanvaGridAndAlign = function() {
-      const m = getCanvaUnitMetrics();
-      const gapMm = m.gapMm;
-      const perPage = Math.max(1, m.maxFit || 1);
-      const cols = Math.max(1, m.cols || 1);
-      const rows = Math.max(1, m.rows || 1);
-      const startX = gapMm > 0 ? gapMm / 2 : 0;
-      const startY = gapMm > 0 ? gapMm / 2 : 0;
-
-      if (canvaFrames.length > 0) {
-        canvaFrames.forEach((f, globalIdx) => {
-          f.wMm = m.photoWMm;
-          f.hMm = m.photoHMm;
-          f.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
-          const idxInPage = globalIdx % perPage;
-          const colIdx = Math.floor(idxInPage / rows);
-          const rowIdx = idxInPage % rows;
-          f.pageIdx = Math.floor(globalIdx / perPage);
-          f.xMm = startX + colIdx * (m.photoWMm + gapMm);
-          f.yMm = startY + rowIdx * (m.photoHMm + gapMm);
-        });
-      }
-
-      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
-      const pill = document.getElementById('canva-capacity-pill');
-      if (pill) {
-        pill.innerText = `ഈ പേപ്പറിൽ കൊള്ളാവുന്ന പരമാവധി ഫോട്ടോകൾ: ${m.maxFit} | നിലവിൽ: ${canvaFrames.length} | പേജുകൾ: ${totalPages}`;
-      }
-      renderCanvaStudio();
-    };
-
-    function buildCanvaPageHighResCanvas(pageFrames) {
-      const pxPerMm = 11.811;
-      const out = document.createElement('canvas');
-      out.width = Math.round(canvaPaperMm.w * pxPerMm);
-      out.height = Math.round(canvaPaperMm.h * pxPerMm);
-      const ctx = out.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, out.width, out.height);
-
-      const m = getCanvaUnitMetrics();
-      const useBorder = studioSwitches.cutBorderEnabled;
-      const padMm = useBorder ? m.gapMm / 2 : 0;
-
-      pageFrames.forEach((f) => {
-        const dx = f.xMm * pxPerMm;
-        const dy = f.yMm * pxPerMm;
-        const dw = f.wMm * pxPerMm;
-        const dh = f.hMm * pxPerMm;
-
-        if (studioSwitches.autoBgEnabled) {
-          ctx.fillStyle = passportBgColor;
-          ctx.fillRect(dx, dy, dw, dh);
-        }
-
-        if (f.img) {
-          const imgRatio = f.img.width / f.img.height;
-          const frameRatio = dw / dh;
-          let sx = 0, sy = 0, sw = f.img.width, sh = f.img.height;
-          if (imgRatio > frameRatio) {
-            sw = f.img.height * frameRatio;
-            sx = (f.img.width - sw) / 2;
-          } else {
-            sh = f.img.width / frameRatio;
-            sy = (f.img.height - sh) / 2;
-          }
-          ctx.drawImage(f.img, sx, sy, sw, sh, dx, dy, dw, dh);
-        }
-
-        if (useBorder && padMm > 0) {
-          ctx.save();
-          ctx.strokeStyle = '#64748b';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([10, 6]);
-          ctx.strokeRect(
-            (f.xMm - padMm) * pxPerMm,
-            (f.yMm - padMm) * pxPerMm,
-            (f.wMm + padMm * 2) * pxPerMm,
-            (f.hMm + padMm * 2) * pxPerMm
-          );
-          ctx.restore();
-        }
-      });
-      return out;
-    }
-
-    function getCanvaPagesSlices() {
-      const m = getCanvaUnitMetrics();
-      const perPage = Math.max(1, m.maxFit || 1);
-      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
-      const slices = [];
-      for (let p = 0; p < totalPages; p++) {
-        slices.push(canvaFrames.slice(p * perPage, (p + 1) * perPage));
-      }
-      return slices;
-    }
-
-    buildCanvaHighResCanvas = function() {
-      const slices = getCanvaPagesSlices();
-      return buildCanvaPageHighResCanvas(slices[0] || []);
-    };
-
-    const _origOpenPrintPreviewModal = openPrintPreviewModal;
-    openPrintPreviewModal = function() {
-      if (currentTab === 'canva') {
-        if (!canvaFrames.length) return alert('Add frames and photos in Canva Studio first.');
-        const holder = document.getElementById('preview-canvas-holder');
-        holder.innerHTML = '';
-        const slices = getCanvaPagesSlices();
-        slices.forEach((slice) => {
-          const hiRes = buildCanvaPageHighResCanvas(slice);
-          const img = document.createElement('img');
-          img.src = hiRes.toDataURL('image/jpeg', 0.95);
-          holder.appendChild(img);
-        });
-        document.getElementById('print-preview-modal').style.display = 'flex';
         return;
       }
-      _origOpenPrintPreviewModal();
-    };
 
-    const _origDirectPrintSheet = directPrintSheet;
-    directPrintSheet = function() {
-      if (currentTab === 'canva') {
-        if (!canvaFrames.length) return alert('Add frames and photos in Canva Studio first.');
-        const slices = getCanvaPagesSlices();
-        const w = window.open('', '_blank');
-        const pagesHtml = slices.map((slice) => {
-          const hiRes = buildCanvaPageHighResCanvas(slice);
-          return `<div class="cpage"><img src="${hiRes.toDataURL('image/jpeg', 0.98)}"/></div>`;
-        }).join('');
-        w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>DiGi HuB Canva Print</title>
-          <style>
-            @page { size: ${canvaPaperMm.w}mm ${canvaPaperMm.h}mm; margin: 0; }
-            body { margin: 0; padding: 0; }
-            .cpage { width: ${canvaPaperMm.w}mm; height: ${canvaPaperMm.h}mm; page-break-after: always; }
-            .cpage:last-child { page-break-after: auto; }
-            img { width: ${canvaPaperMm.w}mm; height: ${canvaPaperMm.h}mm; display: block; }
-          </style></head><body>${pagesHtml}</body></html>`);
-        w.document.close();
-        setTimeout(() => w.print(), 500);
-        return;
-      }
-      _origDirectPrintSheet();
-    };
-
-    const _origRunExport = runExport;
-    runExport = function(quickA4) {
-      if (currentTab === 'canva') {
-        if (!canvaFrames.length) {
-          alert('Add at least one frame in Canva Studio.');
-          closeExportModal();
-          return;
-        }
-        const fmt = quickA4 ? 'pdf' : document.getElementById('exp-format').value;
-        const clr = document.getElementById('color-mode').value.toUpperCase();
-        const q = document.getElementById('q-range').value / 100;
-        const slices = getCanvaPagesSlices();
-
-        if (fmt === 'jpg' || fmt === 'png') {
-          const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
-          slices.forEach((slice, idx) => {
-            const hiRes = buildCanvaPageHighResCanvas(slice);
-            const a = document.createElement('a');
-            a.href = hiRes.toDataURL(mime, q);
-            a.download = `DiGi_HuB_Canva_P${idx + 1}_${canvaPaperMm.label.replace(/\s+/g,'_')}_${clr}.${fmt}`;
-            a.click();
-          });
-          closeExportModal();
-          document.getElementById('status-msg').innerText = `Exported ${slices.length} page(s) (${clr})`;
-          return;
-        }
-
-        const { jsPDF } = window.jspdf;
-        const orient = canvaPaperMm.w > canvaPaperMm.h ? 'landscape' : 'portrait';
-        const doc = new jsPDF({ orientation: orient, unit: 'mm', format: [canvaPaperMm.w, canvaPaperMm.h] });
-        slices.forEach((slice, idx) => {
-          if (idx > 0) doc.addPage([canvaPaperMm.w, canvaPaperMm.h], orient);
-          const hiRes = buildCanvaPageHighResCanvas(slice);
-          const imgData = hiRes.toDataURL('image/jpeg', q);
-          doc.addImage(imgData, 'JPEG', 0, 0, canvaPaperMm.w, canvaPaperMm.h, undefined, 'FAST');
-        });
-        doc.save(`DiGi_HuB_Canva_${slices.length}P_${canvaPaperMm.label.replace(/\s+/g,'_')}_${clr}.pdf`);
-        closeExportModal();
-        document.getElementById('status-msg').innerText = `Exported ${slices.length} PDF page(s) (${clr})`;
-        return;
-      }
-      _origRunExport(quickA4);
-    };
-
-    const _origHandleCanvaFrameUpload = handleCanvaFrameUpload;
-    handleCanvaFrameUpload = async function(fileList) {
-      if (!fileList || !fileList.length) return;
-      const files = Array.from(fileList).filter(f => f.type.startsWith('image/') || isCanvaPdfFile(f));
-      if (!files.length) return;
-
-      const statusEl = document.getElementById('status-msg');
-      const m = getCanvaUnitMetrics();
-      const perPage = Math.max(1, m.maxFit || 1);
-
-      try {
-        statusEl.innerText = 'Processing files...';
-        const extractedImages = [];
-        for (const file of files) {
-          const imgs = await readCanvaFileToImages(file, (msg) => {
-            statusEl.innerText = msg;
-          });
-          extractedImages.push(...imgs);
-        }
-
-        if (!extractedImages.length) {
-          statusEl.innerText = 'No valid images/PDF pages found';
-          return;
-        }
-
-        // Single image uploaded (not PDF multi-page): fill all frames on current sheet like original behavior
-        if (extractedImages.length === 1 && !isCanvaPdfFile(files[0])) {
-          const rawImg = extractedImages[0];
-          if (!canvaFrames.length) {
-            autoFillMaxCanvaFrames();
-          }
-          canvaRawSharedImg = rawImg;
-          canvaFrames.forEach(f => {
-            f.rawImg = rawImg;
-            f.img = rawImg;
-          });
-          if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
-            applyPassportStudioPipeline();
-          } else {
-            applyCanvaGridAndAlign();
-          }
-          statusEl.innerText = `Photo Placed across ${canvaFrames.length} Frames`;
-          return;
-        }
-
-        // Multiple photos OR PDF pages (each PDF page treated as its own photo frame resized to Photo W x H)
-        canvaUploadedQueue = extractedImages;
-        const pagesNeeded = Math.max(1, Math.ceil(canvaUploadedQueue.length / perPage));
-        document.getElementById('canva-target-count').value = canvaUploadedQueue.length;
-        canvaFrames = canvaUploadedQueue.map((rawImg, i) => ({
-          id: 'frame_' + Date.now() + '_' + i,
-          wMm: m.photoWMm,
-          hMm: m.photoHMm,
-          xMm: 0,
-          yMm: 0,
-          rawImg,
-          img: rawImg,
-          label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
-        }));
-        selectedCanvaFrameId = canvaFrames[0] ? canvaFrames[0].id : null;
-
-        if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
-          applyPassportStudioPipeline();
-        } else {
-          applyCanvaGridAndAlign();
-        }
-        statusEl.innerText = `Loaded ${extractedImages.length} photo/PDF page(s) across ${pagesNeeded} page(s)`;
-      } catch (err) {
-        statusEl.innerText = 'Error: ' + err.message;
-        alert('Error loading file: ' + err.message);
-      }
+      _origHandleCanvaFrameUpload(fileList);
     };
 
     const _origRenderCanvaStudio = renderCanvaStudio;
@@ -5061,10 +4802,9 @@
         const block = document.createElement('div');
         block.className = 'canva-page-block';
 
-        const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
         const tag = document.createElement('div');
         tag.className = 'canva-page-tag';
-        tag.innerText = `Page ${p + 1} of ${totalPages} (${canvaPaperMm.label}) • ${slice.length} Photo(s)`;
+        tag.innerText = `Page ${p + 1} of ${totalPages} (${canvaPaperMm.label})`;
         block.appendChild(tag);
 
         const pageCanvas = document.createElement('div');
@@ -5072,6 +4812,7 @@
         pageCanvas.style.width = dispW + 'px';
         pageCanvas.style.height = dispH + 'px';
 
+        const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
         slice.forEach((f, idxInPage) => {
           const globalIdx = p * perPage + idxInPage;
           const el = document.createElement('div');
@@ -5115,6 +4856,475 @@
     window.addEventListener('DOMContentLoaded', () => {
       syncCustomPaperEditableState();
     });
+
+  
+    // =========================================================================
+    // v6.5 PATCH: TOP-LEFT ZERO-WASTE FLOW, AUTO MULTI-PAGE & PRESET SYNC
+    // (Preserves all existing UI, ID Card, Scan, OCR, PDF, Special Work & CSS)
+    // =========================================================================
+
+    // 1. Sync saved presets into Step 1 (#canva-paper-preset) dropdown automatically
+    function syncSavedPresetsIntoPaperDropdown() {
+      const sel = document.getElementById('canva-paper-preset');
+      if (!sel) return;
+      const store = getCanvaPresetsStore();
+      const prevVal = sel.value;
+
+      // Remove previously injected saved options
+      Array.from(sel.querySelectorAll('option[data-saved-preset="1"]')).forEach(o => o.remove());
+      const customOpt = sel.querySelector('option[value="custom"]');
+
+      Object.keys(store).forEach(name => {
+        const p = store[name];
+        const opt = document.createElement('option');
+        opt.value = 'saved_preset::' + name;
+        opt.text = '★ ' + name + ' (' + p.paperW + '×' + p.paperH + ' ' + (p.paperUnit || 'cm').toUpperCase() + ')';
+        opt.setAttribute('data-saved-preset', '1');
+        if (customOpt) sel.insertBefore(opt, customOpt);
+        else sel.appendChild(opt);
+      });
+
+      if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+        sel.value = prevVal;
+      }
+    }
+
+    // Override refreshCanvaPresetSelect to also sync Step 1 dropdown
+    const _v64RefreshCanvaPresetSelect = refreshCanvaPresetSelect;
+    refreshCanvaPresetSelect = function() {
+      _v64RefreshCanvaPresetSelect();
+      syncSavedPresetsIntoPaperDropdown();
+    };
+
+    // Override saveCanvaPreset to auto-sync and select the newly saved preset in Step 1
+    const _v64SaveCanvaPreset = saveCanvaPreset;
+    saveCanvaPreset = function() {
+      const nameEl = document.getElementById('canva-preset-name');
+      const name = nameEl ? nameEl.value.trim() : '';
+      _v64SaveCanvaPreset();
+      syncSavedPresetsIntoPaperDropdown();
+      if (name) {
+        const topSel = document.getElementById('canva-paper-preset');
+        if (topSel) topSel.value = 'saved_preset::' + name;
+      }
+    };
+
+    // Override applyCanvaPaperPreset so selecting a saved preset from Step 1 loads all its settings
+    const _v64ApplyCanvaPaperPreset = applyCanvaPaperPreset;
+    applyCanvaPaperPreset = function() {
+      const sel = document.getElementById('canva-paper-preset');
+      if (sel && sel.value.startsWith('saved_preset::')) {
+        const name = sel.value.replace('saved_preset::', '');
+        const p = getCanvaPresetsStore()[name];
+        if (p) {
+          document.getElementById('canva-paper-w').value = p.paperW;
+          document.getElementById('canva-paper-h').value = p.paperH;
+          document.getElementById('canva-paper-unit').value = p.paperUnit || 'cm';
+          document.getElementById('canva-frame-w').value = p.frameW;
+          document.getElementById('canva-frame-h').value = p.frameH;
+          document.getElementById('canva-frame-unit').value = p.frameUnit || 'cm';
+          document.getElementById('canva-grid-gap').value = p.gridGap;
+          document.getElementById('canva-grid-unit').value = p.gridUnit || 'cm';
+          if (p.passportBgColor) passportBgColor = p.passportBgColor;
+          updateCanvaPaperSize();
+          setCanvaFrameCount(p.targetCount || canvaFrames.length || 4);
+          document.getElementById('status-msg').innerText = 'Loaded Preset: ' + name;
+          return;
+        }
+      }
+      _v64ApplyCanvaPaperPreset();
+    };
+
+    // 2. Top-Left Zero-Waste Alignment & Auto Multi-Page Pagination
+    // Never delete/slice uploaded photos when changing per-page count or photo size!
+    recomputeCanvaCapacity = function() {
+      const m = getCanvaUnitMetrics();
+      const perPage = Math.max(1, m.maxFit || 1);
+      const pill = document.getElementById('canva-capacity-pill');
+      if (pill) {
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        pill.innerText = `ഈ പേപ്പറിൽ കൊള്ളാവുന്നവ: ${m.maxFit}/പേജ് | ആകെ ഫോട്ടോകൾ: ${canvaFrames.length} | പേജുകൾ: ${totalPages}`;
+      }
+      // Keep ALL frames intact — redistribute across pages in applyCanvaGridAndAlign
+      applyCanvaGridAndAlign();
+    };
+
+    setCanvaFrameCount = function(desiredCount) {
+      const m = getCanvaUnitMetrics();
+      const count = Math.max(1, parseInt(desiredCount) || 1);
+      while (canvaFrames.length < count) {
+        const id = 'frame_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        canvaFrames.push({
+          id,
+          wMm: m.photoWMm,
+          hMm: m.photoHMm,
+          xMm: 0,
+          yMm: 0,
+          rawImg: canvaRawSharedImg,
+          img: canvaRawSharedImg,
+          label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+        });
+        selectedCanvaFrameId = id;
+      }
+      if (canvaFrames.length > count) {
+        // Only trim empty tail slots if user explicitly lowers target count below current
+        canvaFrames = canvaFrames.slice(0, count);
+      }
+      if (canvaRawSharedImg && (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled)) {
+        applyPassportStudioPipeline();
+      }
+      applyCanvaGridAndAlign();
+    };
+
+    applyCanvaGridAndAlign = function() {
+      const m = getCanvaUnitMetrics();
+      const gapMm = m.gapMm;
+      const perPage = Math.max(1, m.maxFit || 1);
+      const cols = Math.max(1, m.cols || 1);
+
+      // Update every frame's size and compute its TOP-LEFT position within its OWN page
+      if (canvaFrames.length > 0) {
+        canvaFrames.forEach((f, globalIdx) => {
+          f.wMm = m.photoWMm;
+          f.hMm = m.photoHMm;
+          f.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
+
+          const idxInPage = globalIdx % perPage;
+          const col = idxInPage % cols;
+          const row = Math.floor(idxInPage / cols);
+
+          // STRICT TOP-LEFT (0, 0) start — NO centering waste!
+          f.xMm = col * (f.wMm + gapMm);
+          f.yMm = row * (f.hMm + gapMm);
+        });
+      }
+
+      const pill = document.getElementById('canva-capacity-pill');
+      if (pill) {
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        pill.innerText = `ഈ പേപ്പറിൽ കൊള്ളാവുന്നവ: ${m.maxFit}/പേജ് | ആകെ ഫോട്ടോകൾ: ${canvaFrames.length} | പേജുകൾ: ${totalPages}`;
+      }
+      renderCanvaStudio();
+    };
+
+    // 3. Multi-Page Canvas Renderer (always shows ALL pages & photos in Top-Left order)
+    renderCanvaStudio = function() {
+      _origRenderCanvaStudio();
+      syncCustomPaperEditableState();
+      syncSavedPresetsIntoPaperDropdown();
+
+      const stage = document.getElementById('canva-paper-canvas');
+      const wrap = document.getElementById('stage-canva');
+      if (!stage || !wrap) return;
+
+      const m = getCanvaUnitMetrics();
+      const perPage = Math.max(1, m.maxFit || 1);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+
+      let stack = document.getElementById('canva-multi-pages-stack');
+      if (totalPages <= 1) {
+        if (stack) stack.remove();
+        stage.style.display = 'block';
+        return;
+      }
+
+      stage.style.display = 'none';
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'canva-multi-pages-stack';
+        stack.className = 'canva-pages-stack';
+        wrap.appendChild(stack);
+      }
+      stack.innerHTML = '';
+
+      const dispW = parseFloat(stage.style.width) || 400;
+      const dispH = parseFloat(stage.style.height) || 280;
+      const scalePxPerMm = dispW / canvaPaperMm.w;
+      const useBorder = studioSwitches.cutBorderEnabled;
+      const padMm = useBorder ? m.gapMm / 2 : 0;
+
+      for (let p = 0; p < totalPages; p++) {
+        const block = document.createElement('div');
+        block.className = 'canva-page-block';
+
+        const startN = p * perPage + 1;
+        const endN = Math.min((p + 1) * perPage, canvaFrames.length);
+        const tag = document.createElement('div');
+        tag.className = 'canva-page-tag';
+        tag.innerText = `Page ${p + 1} of ${totalPages} (${canvaPaperMm.label}) • Photos #${startN}–#${endN}`;
+        block.appendChild(tag);
+
+        const pageCanvas = document.createElement('div');
+        pageCanvas.className = 'canva-paper-canvas';
+        pageCanvas.style.width = dispW + 'px';
+        pageCanvas.style.height = dispH + 'px';
+
+        // Optional grid lines per page
+        if (studioSwitches.gridLineEnabled && m.gridVal > 0) {
+          const gl = document.createElement('div');
+          gl.className = 'canva-grid-lines';
+          gl.style.width = dispW + 'px';
+          gl.style.height = dispH + 'px';
+          const stepPx = Math.max(10, Math.round(m.gapMm * scalePxPerMm));
+          gl.style.backgroundImage = `
+            linear-gradient(to right, rgba(2, 132, 199, 0.28) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(2, 132, 199, 0.28) 1px, transparent 1px)
+          `;
+          gl.style.backgroundSize = `${stepPx}px ${stepPx}px`;
+          pageCanvas.appendChild(gl);
+        }
+
+        const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
+        slice.forEach((f, idxInPage) => {
+          const globalIdx = p * perPage + idxInPage;
+          const el = document.createElement('div');
+          el.className = 'canva-frame-slot' + (f.id === selectedCanvaFrameId ? ' active-target' : '') + (!useBorder ? ' no-border-gap' : '');
+          el.style.left = ((f.xMm - padMm) * scalePxPerMm) + 'px';
+          el.style.top = ((f.yMm - padMm) * scalePxPerMm) + 'px';
+          el.style.width = ((f.wMm + padMm * 2) * scalePxPerMm) + 'px';
+          el.style.height = ((f.hMm + padMm * 2) * scalePxPerMm) + 'px';
+
+          const badge = document.createElement('div');
+          badge.className = 'canva-frame-badge';
+          badge.innerText = `#${globalIdx + 1}`;
+          el.appendChild(badge);
+
+          const inner = document.createElement('div');
+          inner.className = 'canva-photo-inner';
+          inner.style.width = (f.wMm * scalePxPerMm) + 'px';
+          inner.style.height = (f.hMm * scalePxPerMm) + 'px';
+          if (studioSwitches.autoBgEnabled) inner.style.background = passportBgColor;
+
+          if (f.img) {
+            const im = document.createElement('img');
+            im.src = f.img.src;
+            inner.appendChild(im);
+          } else {
+            const ph = document.createElement('div');
+            ph.className = 'canva-frame-placeholder';
+            ph.innerHTML = `#${globalIdx + 1}<br>${f.label}`;
+            inner.appendChild(ph);
+          }
+          el.appendChild(inner);
+          el.onclick = () => { selectedCanvaFrameId = f.id; renderCanvaStudio(); };
+          pageCanvas.appendChild(el);
+        });
+
+        block.appendChild(pageCanvas);
+        stack.appendChild(block);
+      }
+
+      document.getElementById('count-pill').innerText = `${canvaFrames.length} FRAMES • ${totalPages} PAGES`;
+    };
+
+    // Initial sync on load
+    syncSavedPresetsIntoPaperDropdown();
+
+  
+    // =========================================================================
+    // v6.6 PATCH: CANVA PDF UPLOAD (EACH PAGE AS PHOTO) + TOP DOWNLOAD BUTTON
+    // (Exact Paper Size PDF + Filename with Paper Size & Timestamp)
+    // =========================================================================
+
+    function getExactPaperTimestampFilename(ext) {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      const timeStr = `${hh}-${mm}-${ss}`;
+
+      if (currentTab === 'canva') {
+        const wVal = document.getElementById('canva-paper-w')?.value || '6';
+        const hVal = document.getElementById('canva-paper-h')?.value || '4';
+        const unit = (document.getElementById('canva-paper-unit')?.value || 'in').toUpperCase();
+        return `${wVal}x${hVal} ${unit} ${timeStr}.${ext}`;
+      } else {
+        const key = document.getElementById('size-mode')?.value || 'a4';
+        const p = paperCatalog[key] || paperCatalog.a4;
+        const wCm = (p.wMm / 10).toFixed(1).replace(/\.0$/, '');
+        const hCm = (p.hMm / 10).toFixed(1).replace(/\.0$/, '');
+        return `${wCm}x${hCm} CM ${timeStr}.${ext}`;
+      }
+    }
+
+    function quickTopDownloadExactPaper() {
+      const q = (document.getElementById('q-range')?.value || 100) / 100;
+      const { jsPDF } = window.jspdf;
+
+      if (currentTab === 'canva') {
+        if (!canvaFrames.length) {
+          alert('ആദ്യം ഫോട്ടോയോ PDF-ഓ Canva Studio-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുക.');
+          return;
+        }
+        const m = getCanvaUnitMetrics();
+        const perPage = Math.max(1, m.maxFit || 1);
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        const pxPerMm = 11.811; // 300 DPI exact
+        const orient = canvaPaperMm.w > canvaPaperMm.h ? 'landscape' : 'portrait';
+        const doc = new jsPDF({
+          orientation: orient,
+          unit: 'mm',
+          format: [canvaPaperMm.w, canvaPaperMm.h]
+        });
+
+        for (let p = 0; p < totalPages; p++) {
+          if (p > 0) doc.addPage([canvaPaperMm.w, canvaPaperMm.h], orient);
+          const out = document.createElement('canvas');
+          out.width = Math.round(canvaPaperMm.w * pxPerMm);
+          out.height = Math.round(canvaPaperMm.h * pxPerMm);
+          const ctx = out.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, out.width, out.height);
+
+          const useBorder = studioSwitches.cutBorderEnabled;
+          const padMm = useBorder ? m.gapMm / 2 : 0;
+          const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
+
+          slice.forEach((f) => {
+            const dx = f.xMm * pxPerMm;
+            const dy = f.yMm * pxPerMm;
+            const dw = f.wMm * pxPerMm;
+            const dh = f.hMm * pxPerMm;
+
+            if (studioSwitches.autoBgEnabled) {
+              ctx.fillStyle = passportBgColor;
+              ctx.fillRect(dx, dy, dw, dh);
+            }
+
+            if (f.img) {
+              const imgRatio = f.img.width / f.img.height;
+              const frameRatio = dw / dh;
+              let sx = 0, sy = 0, sw = f.img.width, sh = f.img.height;
+              if (imgRatio > frameRatio) {
+                sw = f.img.height * frameRatio;
+                sx = (f.img.width - sw) / 2;
+              } else {
+                sh = f.img.width / frameRatio;
+                sy = (f.img.height - sh) / 2;
+              }
+              ctx.drawImage(f.img, sx, sy, sw, sh, dx, dy, dw, dh);
+            }
+
+            if (useBorder && padMm > 0) {
+              ctx.save();
+              ctx.strokeStyle = '#64748b';
+              ctx.lineWidth = 2;
+              ctx.setLineDash([10, 6]);
+              ctx.strokeRect(
+                (f.xMm - padMm) * pxPerMm,
+                (f.yMm - padMm) * pxPerMm,
+                (f.wMm + padMm * 2) * pxPerMm,
+                (f.hMm + padMm * 2) * pxPerMm
+              );
+              ctx.restore();
+            }
+          });
+
+          const imgData = out.toDataURL('image/jpeg', q);
+          doc.addImage(imgData, 'JPEG', 0, 0, canvaPaperMm.w, canvaPaperMm.h, undefined, 'FAST');
+        }
+
+        const fname = getExactPaperTimestampFilename('pdf');
+        doc.save(fname);
+        document.getElementById('status-msg').innerText = `Downloaded: ${fname}`;
+        return;
+      }
+
+      if (!items.length) {
+        alert('ആദ്യം ഒരു ഫയൽ അപ്‌ലോഡ് ചെയ്യുക.');
+        return;
+      }
+      const key = document.getElementById('size-mode').value;
+      const p = paperCatalog[key] || paperCatalog.a4;
+      const doc = new jsPDF({ orientation: p.orient, unit: 'mm', format: p.jsFormat });
+      items.forEach((it, i) => {
+        if (i > 0) doc.addPage();
+        const imgData = it.canvas.toDataURL('image/jpeg', q);
+        doc.addImage(imgData, 'JPEG', 0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight(), undefined, 'FAST');
+      });
+      const fname = getExactPaperTimestampFilename('pdf');
+      doc.save(fname);
+      document.getElementById('status-msg').innerText = `Downloaded: ${fname}`;
+    }
+
+    // Override handleCanvaFrameUpload to support BOTH Images & PDFs (each PDF page rendered as a photo frame!)
+    const _v65HandleCanvaFrameUpload = handleCanvaFrameUpload;
+    handleCanvaFrameUpload = async function(fileList) {
+      if (!fileList || !fileList.length) return;
+      const files = Array.from(fileList);
+      const hasPdf = files.some(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+
+      if (!hasPdf) {
+        _v65HandleCanvaFrameUpload(fileList);
+        return;
+      }
+
+      document.getElementById('status-msg').innerText = 'PDF പേജുകൾ ഫോട്ടോകളായി മാറ്റുന്നു...';
+      const collectedImgs = [];
+
+      for (const file of files) {
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+          try {
+            const buf = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+            for (let i = 1; i <= pdf.numPages; i++) {
+              const page = await pdf.getPage(i);
+              const vp = page.getViewport({ scale: 2.5 });
+              const c = document.createElement('canvas');
+              c.width = vp.width;
+              c.height = vp.height;
+              await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+              const img = await new Promise((resolve) => {
+                const im = new Image();
+                im.onload = () => resolve(im);
+                im.src = c.toDataURL('image/png');
+              });
+              collectedImgs.push(img);
+            }
+          } catch (err) {
+            alert('PDF ലോഡ് ചെയ്യുന്നതിൽ പിശക്: ' + err.message);
+          }
+        } else if (file.type.startsWith('image/')) {
+          const img = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+          });
+          collectedImgs.push(img);
+        }
+      }
+
+      if (!collectedImgs.length) return;
+
+      const m = getCanvaUnitMetrics();
+      const perPage = Math.max(1, m.maxFit || 1);
+      const totalPages = Math.max(1, Math.ceil(collectedImgs.length / perPage));
+      document.getElementById('canva-target-count').value = collectedImgs.length;
+
+      canvaFrames = collectedImgs.map((rawImg, idx) => ({
+        id: 'frame_' + Date.now() + '_' + idx,
+        wMm: m.photoWMm,
+        hMm: m.photoHMm,
+        xMm: 0,
+        yMm: 0,
+        rawImg,
+        img: rawImg,
+        label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+      }));
+      selectedCanvaFrameId = canvaFrames[0]?.id || null;
+      canvaRawSharedImg = collectedImgs[0];
+
+      if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
+        applyPassportStudioPipeline();
+      } else {
+        applyCanvaGridAndAlign();
+      }
+      document.getElementById('status-msg').innerText = `${collectedImgs.length} PDF/ഫോട്ടോ പേജുകൾ ${totalPages} ഷീറ്റുകളിലായി ചേർത്തു.`;
+    };
 
   </script>
 </body>

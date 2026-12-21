@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pdf-canva-editor-v6-5-pdf-topleft';
+const CACHE_NAME = 'pdf-canva-editor-v6-6-complete';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
