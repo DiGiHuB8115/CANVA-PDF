@@ -5705,6 +5705,193 @@
       }
     };
 
+  
+    // =========================================================================
+    // v6.8 PATCH:
+    // 1) Page Group Alignment: Left / Center / Right (Horizontal) & Top / Middle / Bottom (Vertical)
+    // 2) Position Nudge / Offset (X & Y in mm) with ◄ ▲ ▼ ► buttons + reset
+    //    Prevents photos from sticking to paper edges and getting cut in print!
+    // 3) Preserves 100% of v6.7 backup, per-photo delete (✕) with Yes/No,
+    //    multi-page Prev/Next nav, and all other tabs & styles!
+    // =========================================================================
+
+    let canvaAlignH = 'left';    // 'left' | 'center' | 'right'
+    let canvaAlignV = 'top';     // 'top' | 'middle' | 'bottom'
+    let canvaOffsetXMm = 0;      // manual X nudge in mm
+    let canvaOffsetYMm = 0;      // manual Y nudge in mm
+
+    // Inject Alignment & Position Nudge control box into Canva tools panel
+    (function injectV68Controls() {
+      const toolsCanva = document.getElementById('tools-canva');
+      if (!toolsCanva || document.getElementById('v68-align-box')) return;
+
+      const box = document.createElement('div');
+      box.id = 'v68-align-box';
+      box.className = 'custom-paper-box';
+      box.innerHTML = `
+        <div style="font-size:0.76rem; font-weight:800; color:#10b981;">4B. PAGE ALIGNMENT &amp; POSITION NUDGE (PRINT SAFE)</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+          <button type="button" class="mini-btn" id="al-h-left" onclick="setCanvaAlignH('left')">⬅ LEFT</button>
+          <button type="button" class="mini-btn" id="al-h-center" onclick="setCanvaAlignH('center')">↔ CENTER</button>
+          <button type="button" class="mini-btn" id="al-h-right" onclick="setCanvaAlignH('right')">RIGHT ➡</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+          <button type="button" class="mini-btn" id="al-v-top" onclick="setCanvaAlignV('top')">⬆ TOP</button>
+          <button type="button" class="mini-btn" id="al-v-middle" onclick="setCanvaAlignV('middle')">↕ MIDDLE</button>
+          <button type="button" class="mini-btn" id="al-v-bottom" onclick="setCanvaAlignV('bottom')">BOTTOM ⬇</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end;">
+          <div class="field-box">
+            <label>X Shift (mm)</label>
+            <input type="number" id="canva-offset-x" step="1" value="0" oninput="setCanvaOffsetFromInputs()">
+          </div>
+          <div class="field-box">
+            <label>Y Shift (mm)</label>
+            <input type="number" id="canva-offset-y" step="1" value="0" oninput="setCanvaOffsetFromInputs()">
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:5px;">
+          <button type="button" class="mini-btn" onclick="nudgeCanvaGroup(-2, 0)" title="Move Left 2mm">◄</button>
+          <button type="button" class="mini-btn" onclick="nudgeCanvaGroup(0, -2)" title="Move Up 2mm">▲</button>
+          <button type="button" class="mini-btn" onclick="nudgeCanvaGroup(0, 2)" title="Move Down 2mm">▼</button>
+          <button type="button" class="mini-btn" onclick="nudgeCanvaGroup(2, 0)" title="Move Right 2mm">►</button>
+          <button type="button" class="mini-btn" style="color:#ef4444;" onclick="resetCanvaGroupOffset()" title="Reset Offset to 0">0,0</button>
+        </div>
+      `;
+
+      // Place it right after the Grid Lines box (4th .custom-paper-box) if present
+      const boxes = toolsCanva.querySelectorAll('.custom-paper-box');
+      if (boxes.length >= 4 && boxes[3].nextSibling) {
+        toolsCanva.insertBefore(box, boxes[3].nextSibling);
+      } else {
+        toolsCanva.appendChild(box);
+      }
+      updateV68AlignButtons();
+    })();
+
+    function updateV68AlignButtons() {
+      ['left', 'center', 'right'].forEach(k => {
+        const b = document.getElementById('al-h-' + k);
+        if (!b) return;
+        const active = canvaAlignH === k;
+        b.style.background = active ? '#0284c7' : '#ffffff';
+        b.style.color = active ? '#ffffff' : '#0f172a';
+        b.style.borderColor = active ? '#0284c7' : '#cbd5e1';
+      });
+      ['top', 'middle', 'bottom'].forEach(k => {
+        const b = document.getElementById('al-v-' + k);
+        if (!b) return;
+        const active = canvaAlignV === k;
+        b.style.background = active ? '#059669' : '#ffffff';
+        b.style.color = active ? '#ffffff' : '#0f172a';
+        b.style.borderColor = active ? '#059669' : '#cbd5e1';
+      });
+    }
+
+    function setCanvaAlignH(mode) {
+      canvaAlignH = mode;
+      updateV68AlignButtons();
+      applyCanvaGridAndAlign();
+    }
+
+    function setCanvaAlignV(mode) {
+      canvaAlignV = mode;
+      updateV68AlignButtons();
+      applyCanvaGridAndAlign();
+    }
+
+    function setCanvaOffsetFromInputs() {
+      canvaOffsetXMm = parseFloat(document.getElementById('canva-offset-x')?.value) || 0;
+      canvaOffsetYMm = parseFloat(document.getElementById('canva-offset-y')?.value) || 0;
+      applyCanvaGridAndAlign();
+    }
+
+    function nudgeCanvaGroup(dx, dy) {
+      canvaOffsetXMm = Math.round((canvaOffsetXMm + dx) * 10) / 10;
+      canvaOffsetYMm = Math.round((canvaOffsetYMm + dy) * 10) / 10;
+      const xEl = document.getElementById('canva-offset-x');
+      const yEl = document.getElementById('canva-offset-y');
+      if (xEl) xEl.value = canvaOffsetXMm;
+      if (yEl) yEl.value = canvaOffsetYMm;
+      applyCanvaGridAndAlign();
+    }
+
+    function resetCanvaGroupOffset() {
+      canvaOffsetXMm = 0;
+      canvaOffsetYMm = 0;
+      const xEl = document.getElementById('canva-offset-x');
+      const yEl = document.getElementById('canva-offset-y');
+      if (xEl) xEl.value = 0;
+      if (yEl) yEl.value = 0;
+      applyCanvaGridAndAlign();
+    }
+
+    // Override centerCanvaFrames button so clicking CENTER ALL sets Center + Middle cleanly
+    centerCanvaFrames = function() {
+      canvaAlignH = 'center';
+      canvaAlignV = 'middle';
+      canvaOffsetXMm = 0;
+      canvaOffsetYMm = 0;
+      const xEl = document.getElementById('canva-offset-x');
+      const yEl = document.getElementById('canva-offset-y');
+      if (xEl) xEl.value = 0;
+      if (yEl) yEl.value = 0;
+      updateV68AlignButtons();
+      applyCanvaGridAndAlign();
+      document.getElementById('status-msg').innerText = 'Centered All Photos on Paper';
+    };
+
+    // Override applyCanvaGridAndAlign to apply Horizontal/Vertical Alignment + X/Y Nudge per page
+    applyCanvaGridAndAlign = function() {
+      const m = getCanvaUnitMetrics();
+      const gapMm = m.gapMm;
+      const perPage = Math.max(1, m.maxFit || 1);
+      const cols = Math.max(1, m.cols || 1);
+
+      if (canvaFrames.length > 0) {
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        for (let p = 0; p < totalPages; p++) {
+          const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
+          const countInPage = slice.length;
+          const usedCols = Math.min(cols, countInPage);
+          const usedRows = Math.ceil(countInPage / cols);
+
+          const groupW = usedCols * m.photoWMm + Math.max(0, usedCols - 1) * gapMm;
+          const groupH = usedRows * m.photoHMm + Math.max(0, usedRows - 1) * gapMm;
+
+          let baseX = 0;
+          if (canvaAlignH === 'center') baseX = (canvaPaperMm.w - groupW) / 2;
+          else if (canvaAlignH === 'right') baseX = canvaPaperMm.w - groupW;
+
+          let baseY = 0;
+          if (canvaAlignV === 'middle') baseY = (canvaPaperMm.h - groupH) / 2;
+          else if (canvaAlignV === 'bottom') baseY = canvaPaperMm.h - groupH;
+
+          baseX += canvaOffsetXMm;
+          baseY += canvaOffsetYMm;
+
+          slice.forEach((f, idxInPage) => {
+            f.wMm = m.photoWMm;
+            f.hMm = m.photoHMm;
+            f.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
+
+            const col = idxInPage % cols;
+            const row = Math.floor(idxInPage / cols);
+
+            f.xMm = baseX + col * (f.wMm + gapMm);
+            f.yMm = baseY + row * (f.hMm + gapMm);
+          });
+        }
+      }
+
+      const pill = document.getElementById('canva-capacity-pill');
+      if (pill) {
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        pill.innerText = `ഈ പേപ്പറിൽ കൊള്ളാവുന്നവ: ${m.maxFit}/പേജ് | ആകെ ഫോട്ടോകൾ: ${canvaFrames.length} | പേജുകൾ: ${totalPages}`;
+      }
+      renderCanvaStudio();
+    };
+
   </script>
 </body>
 </html>
