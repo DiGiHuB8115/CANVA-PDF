@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digi-print-pro-v3-pdf';
+const CACHE_NAME = 'digi-print-pro-v4-topleft';
 const ASSETS = ['./index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {

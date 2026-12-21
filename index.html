@@ -760,13 +760,13 @@
 
           const gridW = layout.cols > 0 ? (layout.cols * state.photoWMm + (layout.cols - 1) * state.gapMm) : 0;
           const gridH = layout.rows > 0 ? (layout.rows * state.photoHMm + (layout.rows - 1) * state.gapMm) : 0;
-          const startX = (state.paperWMm - gridW) / 2;
-          const startY = state.marginMm + Math.max(0, (layout.usableH - gridH) / 2);
+          const startX = state.marginMm;
+          const startY = state.marginMm;
 
           if (layout.perPage > 0) {
-            for (let r = 0; r < layout.rows; r++) {
-              for (let c = 0; c < layout.cols; c++) {
-                const idx = r * layout.cols + c;
+            for (let c = 0; c < layout.cols; c++) {
+              for (let r = 0; r < layout.rows; r++) {
+                const idx = c * layout.rows + r;
                 const item = pageItems[idx];
                 const slot = document.createElement('div');
                 slot.className = 'sheet-grid-slot';
@@ -1075,15 +1075,15 @@
           const pages = chunkPages(expanded, layout.perPage);
           const gridW = layout.cols * state.photoWMm + (layout.cols - 1) * state.gapMm;
           const gridH = layout.rows * state.photoHMm + (layout.rows - 1) * state.gapMm;
-          const startX = (state.paperWMm - gridW) / 2;
-          const startY = state.marginMm + Math.max(0, (layout.usableH - gridH) / 2);
+          const startX = state.marginMm;
+          const startY = state.marginMm;
 
           for (let pIdx = 0; pIdx < pages.length; pIdx++) {
             if (pIdx > 0) doc.addPage([state.paperWMm, state.paperHMm], orientation);
             const pageItems = pages[pIdx];
             for (let i = 0; i < pageItems.length; i++) {
-              const r = Math.floor(i / layout.cols);
-              const c = i % layout.cols;
+              const c = Math.floor(i / layout.rows);
+              const r = i % layout.rows;
               const x = startX + c * (state.photoWMm + state.gapMm);
               const y = startY + r * (state.photoHMm + state.gapMm);
               const imgData = await renderFittedImageDataUrl(pageItems[i], state.photoWMm, state.photoHMm);
