@@ -7511,6 +7511,289 @@
       }
     };
 
+
+    // =========================================================================
+    // v7.7 PATCH (FULL-HEIGHT PAPER SCREEN, SINGLE/STACK TOGGLE & CROSS-PAGE SWAP)
+    // Preserves 100% of existing UI, CSS, icons, tabs, presets & prior features.
+    // =========================================================================
+    (function injectV77Styles() {
+      if (document.getElementById('v77-styles')) return;
+      const st = document.createElement('style');
+      st.id = 'v77-styles';
+      st.textContent = `
+        /* 1. Ensure the desktop monitor screen & viewport can scroll naturally */
+        @media (min-width: 901px) {
+          html, body {
+            height: 100% !important;
+            overflow: hidden !important;
+          }
+          .app-shell {
+            height: 100vh !important;
+          }
+          .stage-wrapper {
+            height: 100vh !important;
+          }
+          .work-area {
+            height: calc(100vh - 74px) !important;
+            min-height: 0 !important;
+          }
+          .monitor-screen {
+            height: calc(100vh - 74px) !important;
+            min-height: 0 !important;
+            overflow: hidden !important;
+            display: flex !important;
+            flex-direction: column !important;
+          }
+          .screen-viewport {
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            overflow-y: auto !important;
+            overflow-x: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+            padding: 12px 16px 40px 16px !important;
+          }
+          .paper-sheet-frame {
+            margin: 0 auto !important;
+            flex-shrink: 0 !important;
+          }
+          .paper-sheet-frame.free-workspace-mode {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: auto !important;
+          }
+          /* Visible custom scrollbar for easy vertical scrolling in All-Pages Stack view */
+          .screen-viewport::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+          }
+          .screen-viewport::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.45);
+            border-radius: 999px;
+          }
+          .screen-viewport::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #38bdf8, #0284c7);
+            border-radius: 999px;
+            border: 2px solid rgba(15, 23, 42, 0.6);
+          }
+          .screen-viewport::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #fbbf24, #d97706);
+          }
+          body.desktop-canvas-expanded .screen-viewport {
+            padding: 12px 24px 48px 24px !important;
+          }
+        }
+
+        /* 2. Make the Canva Studio paper stage fill width proportionally with no clipping */
+        #stage-canva {
+          width: 100% !important;
+          overflow: visible !important;
+          align-items: center !important;
+        }
+        #canva-paper-canvas,
+        #canva-multi-pages-stack .canva-paper-canvas {
+          margin: 0 auto !important;
+          box-sizing: content-box !important;
+        }
+
+        /* 3. Cross-page Drag & Drop visual highlight */
+        .canva-frame-slot.v77-drop-hover {
+          outline: 3.5px dashed #f59e0b !important;
+          outline-offset: -2px !important;
+          box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.35) !important;
+          z-index: 40 !important;
+        }
+      `;
+      document.head.appendChild(st);
+    })();
+
+    // Default startup mode is ALWAYS Single View (1 page at a time)
+    window.canvaViewMode = 'single';
+    window.canvaCurrentPage = 1;
+
+    // Override renderCanvaStudio to:
+    //  1) Compute exact adaptive paper scale for both normal & FULL CANVAS desktop views
+    //  2) Show Single View (1 page) by default with Prev/Next buttons at top
+    //  3) Show All Pages Stack View with smooth vertical scrollbar when toggled
+    //  4) Enable seamless Cross-Page Drag-and-Drop Swap (swaps images between any 2 frames on any pages!)
+    const _v76RenderCanvaStudio = renderCanvaStudio;
+    renderCanvaStudio = function() {
+      const m = getCanvaUnitMetrics();
+      const perPage = getTargetPerPageCount(m);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      window.canvaCurrentPage = Math.min(totalPages, Math.max(1, window.canvaCurrentPage || 1));
+      canvaActivePageView = window.canvaCurrentPage;
+      canvaShowAllPages = (totalPages > 1 && window.canvaViewMode === 'stack');
+
+      // Let previous pipeline build DOM & badges
+      _v76RenderCanvaStudio();
+
+      const stage = document.getElementById('canva-paper-canvas');
+      const wrap = document.getElementById('stage-canva');
+      const stack = document.getElementById('canva-multi-pages-stack');
+      if (!stage || !wrap) return;
+
+      // Recalculate crisp desktop/mobile paper display size so the FULL page is clear & unclipped
+      const isMobile = window.innerWidth <= 900;
+      const isExpanded = document.body.classList.contains('desktop-canvas-expanded');
+      const availViewport = document.querySelector('.screen-viewport');
+      const availW = availViewport
+        ? Math.max(280, availViewport.clientWidth - (isExpanded ? 72 : 56))
+        : (isMobile ? window.innerWidth - 36 : Math.min(900, window.innerWidth * (isExpanded ? 0.88 : 0.48)));
+      const availH = isMobile
+        ? Math.max(260, Math.round(window.innerHeight * 0.56))
+        : Math.max(360, window.innerHeight - 230);
+
+      let scalePxPerMm = availW / canvaPaperMm.w;
+      if (window.canvaViewMode === 'single' || totalPages === 1) {
+        if (canvaPaperMm.h * scalePxPerMm > availH) {
+          scalePxPerMm = availH / canvaPaperMm.h;
+        }
+      } else {
+        // In All Pages Stack view, cap max single-page width neatly for comfortable scrolling
+        const maxStackW = isExpanded ? 920 : Math.min(availW, 740);
+        scalePxPerMm = Math.min(scalePxPerMm, maxStackW / canvaPaperMm.w);
+      }
+
+      const dispW = Math.round(canvaPaperMm.w * scalePxPerMm);
+      const dispH = Math.round(canvaPaperMm.h * scalePxPerMm);
+      const useBorder = studioSwitches.cutBorderEnabled;
+      const padMm = useBorder ? m.gapMm / 2 : 0;
+
+      // Helper to rebuild a page canvas with exact scaling + cross-page drag-and-drop swap
+      function populatePageSlots(pageEl, slice, pageOffset) {
+        pageEl.style.width = dispW + 'px';
+        pageEl.style.height = dispH + 'px';
+
+        // Remove old slots (keep grid layer if present)
+        Array.from(pageEl.querySelectorAll('.canva-frame-slot')).forEach(el => el.remove());
+
+        slice.forEach((f, idxInPage) => {
+          const globalIdx = pageOffset + idxInPage;
+          const el = document.createElement('div');
+          el.className = 'canva-frame-slot'
+            + (f.id === selectedCanvaFrameId ? ' active-target' : '')
+            + (!useBorder ? ' no-border-gap' : '');
+          el.style.left = ((f.xMm - padMm) * scalePxPerMm) + 'px';
+          el.style.top = ((f.yMm - padMm) * scalePxPerMm) + 'px';
+          el.style.width = ((f.wMm + padMm * 2) * scalePxPerMm) + 'px';
+          el.style.height = ((f.hMm + padMm * 2) * scalePxPerMm) + 'px';
+          el.setAttribute('draggable', 'true');
+          el.dataset.globalIdx = String(globalIdx);
+
+          const badge = document.createElement('div');
+          badge.className = 'canva-frame-badge';
+          badge.innerText = `#${globalIdx + 1}`;
+          el.appendChild(badge);
+
+          // Per-photo delete (✕) button
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'canva-frame-del-btn';
+          delBtn.innerText = '✕';
+          delBtn.title = 'Delete this photo';
+          delBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteSingleCanvaFrameWithConfirm(f.id);
+          });
+          el.appendChild(delBtn);
+
+          const inner = document.createElement('div');
+          inner.className = 'canva-photo-inner';
+          inner.style.width = (f.wMm * scalePxPerMm) + 'px';
+          inner.style.height = (f.hMm * scalePxPerMm) + 'px';
+          if (studioSwitches.autoBgEnabled) inner.style.background = passportBgColor;
+
+          if (f.img) {
+            const im = document.createElement('img');
+            im.src = f.img.src;
+            im.style.objectFit = canvaPhotoFitMode === 'contain' ? 'contain' : 'cover';
+            inner.appendChild(im);
+          } else {
+            const ph = document.createElement('div');
+            ph.className = 'canva-frame-placeholder';
+            ph.innerHTML = `#${globalIdx + 1}<br>${f.label}`;
+            inner.appendChild(ph);
+          }
+          el.appendChild(inner);
+
+          el.addEventListener('click', () => {
+            selectedCanvaFrameId = f.id;
+            renderCanvaStudio();
+          });
+
+          // Seamless Cross-Page Drag & Drop Swap
+          el.addEventListener('dragstart', (e) => {
+            window.__v72DragSourceGlobalIdx = globalIdx;
+            el.style.opacity = '0.45';
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(globalIdx));
+            }
+          });
+          el.addEventListener('dragend', () => {
+            el.style.opacity = '1';
+            window.__v72DragSourceGlobalIdx = null;
+            document.querySelectorAll('.v77-drop-hover').forEach(n => n.classList.remove('v77-drop-hover'));
+          });
+          el.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            el.classList.add('v77-drop-hover');
+          });
+          el.addEventListener('dragleave', () => {
+            el.classList.remove('v77-drop-hover');
+          });
+          el.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            el.classList.remove('v77-drop-hover');
+            const raw = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+            const srcIdx = (window.__v72DragSourceGlobalIdx !== null && window.__v72DragSourceGlobalIdx !== undefined)
+              ? window.__v72DragSourceGlobalIdx
+              : parseInt(raw, 10);
+            if (!isNaN(srcIdx) && srcIdx !== globalIdx && canvaFrames[srcIdx] && canvaFrames[globalIdx]) {
+              swapCanvaFrames(srcIdx, globalIdx);
+            }
+          });
+
+          pageEl.appendChild(el);
+        });
+      }
+
+      if (window.canvaViewMode === 'single' || totalPages === 1) {
+        // Show strictly the CURRENT page in Single View
+        stage.style.display = 'block';
+        if (stack) stack.style.display = 'none';
+        const curIdx = window.canvaCurrentPage - 1;
+        const startOffset = curIdx * perPage;
+        const slice = canvaFrames.slice(startOffset, startOffset + perPage);
+        populatePageSlots(stage, slice, startOffset);
+      } else {
+        // Show ALL pages stacked vertically in Stack View with scrollbar & cross-page drag-and-drop
+        stage.style.display = 'none';
+        if (stack) {
+          stack.style.display = 'flex';
+          const blocks = Array.from(stack.querySelectorAll('.canva-page-block'));
+          blocks.forEach((block, pIdx) => {
+            const pageCanvas = block.querySelector('.canva-paper-canvas');
+            if (!pageCanvas) return;
+            const startOffset = pIdx * perPage;
+            const slice = canvaFrames.slice(startOffset, startOffset + perPage);
+            populatePageSlots(pageCanvas, slice, startOffset);
+          });
+        }
+      }
+
+      // Ensure top control bar reflects current Single/Stack mode accurately
+      if (typeof ensureV73ControlBar === 'function') {
+        ensureV73ControlBar(totalPages);
+      }
+    };
+
   </script>
 </body>
 </html>

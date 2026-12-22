@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digi-photo-pdf-editor-v7-6-3d-icons-clean';
+const CACHE_NAME = 'digi-photo-pdf-editor-v7-7-fullpage-swap';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
