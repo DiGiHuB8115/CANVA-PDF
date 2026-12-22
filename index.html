@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DigiHub — Photo &amp; PDF Editor PRO v7.1</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v7.2</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -6648,6 +6648,300 @@
           slots.forEach((el, idxInPage) => {
             const globalIdx = pIdx * perPage + idxInPage;
             attachSwapDragHandlers(el, globalIdx);
+          });
+        });
+      }
+    };
+
+  
+    // =========================================================================
+    // v7.2 PATCH (STRICT MULTI-PAGE STACK + UNLIMITED CROSS-PAGE DRAG & DROP):
+    // 1) Uploading ANY number of photos (18, 25, 100...) NEVER changes or overrides
+    //    the user's Target Count. If Target Count = 8 and 18 photos are uploaded:
+    //      Page 1 -> 8 photos
+    //      Page 2 -> 8 photos
+    //      Page 3 -> 2 photos
+    // 2) Automatically displays ALL pages stacked vertically (scrollable, Canva-style)
+    //    whenever totalPages > 1 so Page 1, Page 2, Page 3... are all visible directly
+    //    below one another with zero clipping!
+    // 3) Global Cross-Page Drag-and-Drop Swap:
+    //    Drag ANY photo from ANY page (e.g. Page 1) onto ANY photo on ANY other page
+    //    (e.g. Page 2 or Page 3) and both photos immediately swap slots cleanly!
+    // 4) Preserves 100% of existing UI, CSS, Outer Margin, Gap, Undo, Scan, ID Card,
+    //    Malayalam OCR, PDF Compressor, and Special Work features!
+    // =========================================================================
+
+    // Ensure vertical scrollable workspace on desktop & mobile so stacked pages are never clipped
+    (function injectV72Styles() {
+      if (document.getElementById('v72-stack-styles')) return;
+      const st = document.createElement('style');
+      st.id = 'v72-stack-styles';
+      st.textContent = `
+        #stage-canva {
+          overflow-y: auto !important;
+          max-height: none !important;
+          align-items: center !important;
+          padding-bottom: 60px !important;
+        }
+        #canva-multi-pages-stack {
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: center !important;
+          gap: 28px !important;
+          width: 100% !important;
+          padding: 12px 0 40px 0 !important;
+        }
+        .canva-page-block {
+          position: relative !important;
+          margin: 0 auto !important;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+          border-radius: 6px !important;
+          background: #ffffff !important;
+        }
+        .canva-page-badge {
+          position: sticky;
+          left: 0;
+          display: inline-block;
+          background: linear-gradient(135deg, #f59e0b, #d97706);
+          color: #111827;
+          font-weight: 800;
+          font-size: 12px;
+          padding: 4px 12px;
+          border-radius: 999px;
+          margin-bottom: 6px;
+          box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+          letter-spacing: 0.4px;
+        }
+        .canva-frame-slot[draggable="true"] {
+          cursor: grab !important;
+          transition: transform 0.15s ease, outline 0.15s ease;
+        }
+        .canva-frame-slot[draggable="true"]:active {
+          cursor: grabbing !important;
+        }
+        .canva-frame-slot.v72-drop-target {
+          outline: 4px dashed #f59e0b !important;
+          outline-offset: -2px;
+          transform: scale(1.03);
+          z-index: 50 !important;
+        }
+      `;
+      document.head.appendChild(st);
+    })();
+
+    // Override handleCanvaFrameUpload so uploading N photos ALWAYS creates N frames
+    // strictly paginated by Target Count (never overwriting or squishing into 1 page!)
+    handleCanvaFrameUpload = function(fileList) {
+      if (!fileList || !fileList.length) return;
+      const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+      if (!files.length) return;
+
+      pushCanvaUndoState();
+
+      const m = getCanvaUnitMetrics();
+      const perPage = getTargetPerPageCount(m);
+
+      // Single image upload: keep existing convenient behavior (place into selected/all frames)
+      if (files.length === 1) {
+        if (!canvaFrames.length) {
+          for (let i = 0; i < perPage; i++) {
+            canvaFrames.push({
+              id: 'frame_' + Date.now() + '_' + i,
+              wMm: m.photoWMm,
+              hMm: m.photoHMm,
+              xMm: 0,
+              yMm: 0,
+              rawImg: null,
+              img: null,
+              label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+            });
+          }
+          selectedCanvaFrameId = canvaFrames[0]?.id || null;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const rawImg = new Image();
+          rawImg.onload = () => {
+            canvaRawSharedImg = rawImg;
+            canvaFrames.forEach(f => {
+              f.rawImg = rawImg;
+              f.img = rawImg;
+            });
+            canvaShowAllPages = true;
+            if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
+              applyPassportStudioPipeline();
+            } else {
+              applyCanvaGridAndAlign();
+            }
+            const s = document.getElementById('status-msg');
+            if (s) s.innerText = `Photo Placed across ${canvaFrames.length} Frames (ഒരു പേജിൽ ${perPage})`;
+          };
+          rawImg.src = ev.target.result;
+        };
+        reader.readAsDataURL(files[0]);
+        return;
+      }
+
+      // Multiple images upload (e.g. 18 photos with Target Count = 8):
+      // Replace/expand canvaFrames cleanly to EXACTLY match uploaded count while keeping Target Count unchanged!
+      const newFrames = files.map((file, i) => ({
+        id: 'frame_' + Date.now() + '_' + i,
+        wMm: m.photoWMm,
+        hMm: m.photoHMm,
+        xMm: 0,
+        yMm: 0,
+        rawImg: null,
+        img: null,
+        label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+      }));
+
+      canvaFrames = newFrames;
+      selectedCanvaFrameId = canvaFrames[0]?.id || null;
+
+      // Always show all stacked pages vertically when uploading multiple pages!
+      canvaShowAllPages = true;
+      canvaActivePageView = 1;
+
+      let loadedCount = 0;
+      files.forEach((file, i) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const rawImg = new Image();
+          rawImg.onload = () => {
+            if (canvaFrames[i]) {
+              canvaFrames[i].rawImg = rawImg;
+              canvaFrames[i].img = rawImg;
+            }
+            loadedCount++;
+            if (loadedCount === files.length) {
+              if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
+                applyPassportStudioPipeline();
+              } else {
+                applyCanvaGridAndAlign();
+              }
+              const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+              const s = document.getElementById('status-msg');
+              if (s) {
+                s.innerText = `✅ ആകെ ${canvaFrames.length} ഫോട്ടോകൾ ${totalPages} പേജുകളിലായി ക്രമീകരിച്ചു (ഒരു പേജിൽ ${perPage} വീതം)`;
+              }
+            }
+          };
+          rawImg.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    };
+
+    // Global cross-page drag source index (survives across page containers!)
+    window.__v72DragSourceGlobalIdx = null;
+
+    function v72AttachCrossPageDrag(el, globalIdx) {
+      el.setAttribute('draggable', 'true');
+      el.dataset.globalIdx = String(globalIdx);
+
+      // Avoid double binding
+      if (el.dataset.v72DragBound === '1') return;
+      el.dataset.v72DragBound = '1';
+
+      el.addEventListener('dragstart', (e) => {
+        window.__v72DragSourceGlobalIdx = globalIdx;
+        el.style.opacity = '0.45';
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(globalIdx));
+        }
+      });
+
+      el.addEventListener('dragend', () => {
+        el.style.opacity = '1';
+        window.__v72DragSourceGlobalIdx = null;
+        document.querySelectorAll('.v72-drop-target').forEach(node => {
+          node.classList.remove('v72-drop-target');
+        });
+      });
+
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        el.classList.add('v72-drop-target');
+      });
+
+      el.addEventListener('dragleave', () => {
+        el.classList.remove('v72-drop-target');
+      });
+
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        el.classList.remove('v72-drop-target');
+
+        const raw = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+        const srcIdx = (window.__v72DragSourceGlobalIdx !== null && window.__v72DragSourceGlobalIdx !== undefined)
+          ? window.__v72DragSourceGlobalIdx
+          : parseInt(raw, 10);
+
+        if (!isNaN(srcIdx) && srcIdx !== globalIdx && canvaFrames[srcIdx] && canvaFrames[globalIdx]) {
+          swapCanvaFrames(srcIdx, globalIdx);
+        }
+      });
+    }
+
+    // Override renderCanvaStudio to render ALL pages stacked vertically (Canva-style)
+    // whenever totalPages > 1, with Page 1 / Page 2 / Page 3 headers and cross-page drag-and-drop!
+    const _v71RenderCanvaStudio = renderCanvaStudio;
+    renderCanvaStudio = function() {
+      const m = getCanvaUnitMetrics();
+      const perPage = getTargetPerPageCount(m);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+
+      // Force stacked multi-page display automatically when totalPages > 1 so user can see & scroll all pages
+      if (totalPages > 1) {
+        canvaShowAllPages = true;
+      }
+
+      _v71RenderCanvaStudio();
+
+      const stage = document.getElementById('canva-paper-canvas');
+      const wrap = document.getElementById('stage-canva');
+      const stack = document.getElementById('canva-multi-pages-stack');
+
+      if (!wrap) return;
+
+      // Single-page view: bind cross-page drag handlers
+      if (totalPages <= 1 && stage) {
+        stage.style.display = '';
+        if (stack) stack.style.display = 'none';
+        Array.from(stage.querySelectorAll('.canva-frame-slot')).forEach((el, idx) => {
+          v72AttachCrossPageDrag(el, idx);
+        });
+        return;
+      }
+
+      // Multi-page stacked view: bind exact global index to every frame across ALL pages!
+      if (stack) {
+        const blocks = Array.from(stack.querySelectorAll('.canva-page-block'));
+        blocks.forEach((block, pIdx) => {
+          // Add clear page label badge above each page if missing
+          if (!block.parentElement || !block.parentElement.classList.contains('v72-page-wrapper')) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'v72-page-wrapper';
+            wrapper.style.cssText = 'display:flex;flex-direction:column;align-items:center;width:100%;';
+
+            const badge = document.createElement('div');
+            badge.className = 'canva-page-badge';
+            const startNum = pIdx * perPage + 1;
+            const endNum = Math.min((pIdx + 1) * perPage, canvaFrames.length);
+            badge.textContent = `PAGE ${pIdx + 1} / ${totalPages}  (ഫോട്ടോ ${startNum}–${endNum})`;
+
+            block.parentNode.insertBefore(wrapper, block);
+            wrapper.appendChild(badge);
+            wrapper.appendChild(block);
+          }
+
+          const slots = Array.from(block.querySelectorAll('.canva-frame-slot'));
+          slots.forEach((el, idxInPage) => {
+            const globalIdx = pIdx * perPage + idxInPage;
+            v72AttachCrossPageDrag(el, globalIdx);
           });
         });
       }

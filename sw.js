@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digi-photo-pdf-editor-v7-1-swap-pagination';
+const CACHE_NAME = 'digi-photo-pdf-editor-v7-2-crosspage-stack';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
