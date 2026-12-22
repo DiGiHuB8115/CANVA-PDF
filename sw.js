@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digi-photo-pdf-editor-v7-0-outer-undo';
+const CACHE_NAME = 'digi-photo-pdf-editor-v7-1-swap-pagination';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DigiHub — Photo &amp; PDF Editor PRO v7.0</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v7.1</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -6423,6 +6423,234 @@
         pill.innerText = `ഈ പേപ്പറിൽ: ${m.maxFit}/പേജ് | ആകെ: ${canvaFrames.length} | പേജുകൾ: ${totalPages} | Outer Margin: ${outerMarginEnabled ? (document.getElementById('canva-outer-margin')?.value || 0.1) + ' ' + (document.getElementById('canva-outer-unit')?.value || 'cm').toUpperCase() : 'OFF'}`;
       }
       renderCanvaStudio();
+    };
+
+  
+    // =========================================================================
+    // v7.1 PATCH:
+    // 1) Strict Target Count Per Page:
+    //    If user enters Target Count = 8 (or 9, 12, etc.) and uploads 18 photos,
+    //    Page 1 strictly shows 8 photos, Page 2 shows 8 photos, Page 3 shows 2 photos.
+    //    ZERO photos are ever lost, trimmed, or deleted when changing Target Count!
+    // 2) Drag-and-Drop Swap (Exchange Positions):
+    //    Dragging Photo A onto Photo B swaps their image contents cleanly so
+    //    A moves to B's slot and B moves to A's slot (works in both single & multi-page views!).
+    // 3) Undo support for Drag-and-Drop swaps!
+    // (Preserves 100% of existing UI, CSS, Outer Margin, Gap, Scan, ID Card, OCR, PDF, Special Work!)
+    // =========================================================================
+
+    function getTargetPerPageCount(m) {
+      const targetEl = document.getElementById('canva-target-count');
+      const rawTarget = targetEl ? parseInt(targetEl.value) : 0;
+      if (rawTarget && rawTarget > 0) {
+        return rawTarget;
+      }
+      return Math.max(1, (m && m.maxFit) ? m.maxFit : 1);
+    }
+
+    // Override setCanvaFrameCount: NEVER delete/trim uploaded photos when Target Count is lowered!
+    // Instead, strictly paginate across pages using Target Count as "Photos Per Page".
+    setCanvaFrameCount = function(desiredCount) {
+      pushCanvaUndoState();
+      const count = Math.max(1, parseInt(desiredCount) || 1);
+      const tc = document.getElementById('canva-target-count');
+      if (tc) tc.value = count;
+
+      // Only add empty frames if currently there are fewer frames than target AND we have no backup
+      if (canvaFrames.length === 0) {
+        const m = getCanvaUnitMetrics();
+        for (let i = 0; i < count; i++) {
+          canvaFrames.push({
+            id: 'frame_' + Date.now() + '_' + i,
+            wMm: m.photoWMm,
+            hMm: m.photoHMm,
+            xMm: 0,
+            yMm: 0,
+            rawImg: canvaRawSharedImg,
+            img: canvaRawSharedImg,
+            label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+          });
+        }
+        selectedCanvaFrameId = canvaFrames[0]?.id || null;
+      }
+
+      // Reset to Page 1 so user immediately sees the new per-page count cleanly
+      canvaActivePageView = 1;
+      applyCanvaGridAndAlign();
+
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / count));
+      const status = document.getElementById('status-msg');
+      if (status) {
+        status.innerText = `Page 1/${totalPages}: പേജിൽ ${count} ഫോട്ടോകൾ വീതം ക്രമീകരിച്ചു (ആകെ ${canvaFrames.length} ഫോട്ടോകൾ സുരക്ഷിതം)`;
+      }
+    };
+
+    // Override applyCanvaGridAndAlign so perPage uses Target Count strictly (auto-creates pages 1, 2, 3...)
+    applyCanvaGridAndAlign = function() {
+      const m = getCanvaUnitMetrics();
+      const gapMm = m.gapMm;
+      const outerMm = m.outerMm || 0;
+      const perPage = getTargetPerPageCount(m);
+      const isLandscape = canvaPaperMm.w >= canvaPaperMm.h;
+
+      // Calculate optimal columns for this perPage count within usable paper area
+      const usableW = Math.max(10, canvaPaperMm.w - outerMm * 2);
+      const usableH = Math.max(10, canvaPaperMm.h - outerMm * 2);
+
+      let cols = m.cols || 1;
+      if (m.fUnit === 'AUTO') {
+        const ag = getAutoGridForCount(perPage);
+        cols = ag.cols;
+        const rows = ag.rows;
+        const availW = Math.max(10, usableW - Math.max(0, cols - 1) * gapMm);
+        const availH = Math.max(10, usableH - Math.max(0, rows - 1) * gapMm);
+        m.photoWMm = Math.max(4, availW / cols);
+        m.photoHMm = Math.max(4, availH / rows);
+        m.fw = +(m.photoWMm / 10).toFixed(1);
+        m.fh = +(m.photoHMm / 10).toFixed(1);
+      } else {
+        // Fit columns strictly so all photos in perPage sit cleanly on the sheet
+        cols = Math.max(1, Math.min(perPage, Math.floor((usableW + gapMm + 0.5) / (m.photoWMm + gapMm))));
+      }
+
+      if (canvaFrames.length > 0) {
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        for (let p = 0; p < totalPages; p++) {
+          const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
+          const countInPage = slice.length;
+          const usedCols = Math.min(cols, countInPage);
+          const usedRows = Math.ceil(countInPage / cols);
+
+          const groupW = usedCols * m.photoWMm + Math.max(0, usedCols - 1) * gapMm;
+          const groupH = usedRows * m.photoHMm + Math.max(0, usedRows - 1) * gapMm;
+
+          let baseX = outerMm;
+          if (canvaAlignH === 'center') baseX = outerMm + (usableW - groupW) / 2;
+          else if (canvaAlignH === 'right') baseX = canvaPaperMm.w - outerMm - groupW;
+
+          let baseY = outerMm;
+          if (canvaAlignV === 'middle') baseY = outerMm + (usableH - groupH) / 2;
+          else if (canvaAlignV === 'bottom') baseY = canvaPaperMm.h - outerMm - groupH;
+
+          baseX += canvaOffsetXMm;
+          baseY += canvaOffsetYMm;
+
+          slice.forEach((f, idxInPage) => {
+            f.wMm = m.photoWMm;
+            f.hMm = m.photoHMm;
+            f.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
+
+            const col = idxInPage % cols;
+            const row = Math.floor(idxInPage / cols);
+
+            f.xMm = baseX + col * (f.wMm + gapMm);
+            f.yMm = baseY + row * (f.hMm + gapMm);
+          });
+        }
+      }
+
+      const pill = document.getElementById('canva-capacity-pill');
+      if (pill) {
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        pill.innerText = `ഒരു പേജിൽ: ${perPage} | ആകെ ഫോട്ടോകൾ: ${canvaFrames.length} | പേജുകൾ: ${totalPages} | Outer Margin: ${outerMarginEnabled ? (document.getElementById('canva-outer-margin')?.value || 0.1) + ' ' + (document.getElementById('canva-outer-unit')?.value || 'cm').toUpperCase() : 'OFF'}`;
+      }
+      renderCanvaStudio();
+    };
+
+    // Drag-and-Drop Swap logic (swaps rawImg and img between any two frames!)
+    let canvaSwapDragSourceIdx = null;
+
+    function swapCanvaFrames(idxA, idxB) {
+      if (idxA === null || idxB === null || idxA === idxB) return;
+      if (!canvaFrames[idxA] || !canvaFrames[idxB]) return;
+      pushCanvaUndoState();
+
+      const tempImg = canvaFrames[idxA].img;
+      const tempRaw = canvaFrames[idxA].rawImg;
+
+      canvaFrames[idxA].img = canvaFrames[idxB].img;
+      canvaFrames[idxA].rawImg = canvaFrames[idxB].rawImg;
+
+      canvaFrames[idxB].img = tempImg;
+      canvaFrames[idxB].rawImg = tempRaw;
+
+      selectedCanvaFrameId = canvaFrames[idxB].id;
+      renderCanvaStudio();
+      const s = document.getElementById('status-msg');
+      if (s) s.innerText = `ഫോട്ടോ #${idxA + 1} ഉം #${idxB + 1} ഉം തമ്മിൽ സ്ഥാനം മാറ്റി (Swapped)!`;
+    }
+
+    function attachSwapDragHandlers(el, globalIdx) {
+      el.draggable = true;
+      el.style.cursor = 'grab';
+
+      el.addEventListener('dragstart', (e) => {
+        canvaSwapDragSourceIdx = globalIdx;
+        el.style.opacity = '0.55';
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(globalIdx));
+      });
+
+      el.addEventListener('dragend', () => {
+        el.style.opacity = '1';
+        canvaSwapDragSourceIdx = null;
+        document.querySelectorAll('.canva-frame-slot').forEach(s => {
+          s.style.outline = '';
+        });
+      });
+
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        el.style.outline = '3px solid #f59e0b';
+      });
+
+      el.addEventListener('dragleave', () => {
+        el.style.outline = '';
+      });
+
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        el.style.outline = '';
+        const srcIdx = canvaSwapDragSourceIdx !== null
+          ? canvaSwapDragSourceIdx
+          : parseInt(e.dataTransfer.getData('text/plain'));
+        if (!isNaN(srcIdx) && srcIdx !== globalIdx) {
+          swapCanvaFrames(srcIdx, globalIdx);
+        }
+      });
+    }
+
+    // Override renderCanvaStudio to ALWAYS paginate by Target Count and attach Drag-and-Drop Swap to every slot
+    const _v70RenderCanvaStudio = renderCanvaStudio;
+    renderCanvaStudio = function() {
+      _v70RenderCanvaStudio();
+
+      const m = getCanvaUnitMetrics();
+      const perPage = getTargetPerPageCount(m);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      if (canvaActivePageView > totalPages) canvaActivePageView = totalPages;
+      if (canvaActivePageView < 1) canvaActivePageView = 1;
+
+      const stage = document.getElementById('canva-paper-canvas');
+      if (stage && stage.style.display !== 'none') {
+        Array.from(stage.querySelectorAll('.canva-frame-slot')).forEach((el, idx) => {
+          attachSwapDragHandlers(el, idx);
+        });
+      }
+
+      const stack = document.getElementById('canva-multi-pages-stack');
+      if (stack) {
+        const blocks = Array.from(stack.querySelectorAll('.canva-page-block'));
+        blocks.forEach((block, pIdx) => {
+          const slots = Array.from(block.querySelectorAll('.canva-frame-slot'));
+          slots.forEach((el, idxInPage) => {
+            const globalIdx = pIdx * perPage + idxInPage;
+            attachSwapDragHandlers(el, globalIdx);
+          });
+        });
+      }
     };
 
   </script>
