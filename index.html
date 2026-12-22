@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DigiHub — Photo &amp; PDF Editor PRO v7.3</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v7.4</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -7110,6 +7110,74 @@
         if (stack) stack.style.display = 'flex';
       }
     };
+
+  
+    // =========================================================================
+    // v7.4 PATCH (MOBILE & DESKTOP FULL-HEIGHT NO-CLIPPING FIX):
+    // 1) Fixes the bottom-clipped / blocked paper area seen on mobile & desktop:
+    //    - Sets height: auto !important, max-height: none !important, and
+    //      overflow: visible !important on #drop-area, #stage-canva,
+    //      #canva-multi-pages-stack, and .canva-page-block.
+    // 2) Scales the paper preview cleanly to fit the viewport width on mobile
+    //    so the full page (top to bottom) is visible without awkward clipping.
+    // 3) Keeps 100% of v7.3 features untouched: Strict Target Count, Single/Stack
+    //    View toggle, Unlimited Undo & Redo, and Cross-Page Drag & Drop!
+    // =========================================================================
+    (function injectV74NoClipStyles() {
+      if (document.getElementById('v74-noclip-styles')) return;
+      const st = document.createElement('style');
+      st.id = 'v74-noclip-styles';
+      st.textContent = `
+        #drop-area,
+        #stage-canva,
+        #canva-paper-canvas,
+        #canva-multi-pages-stack,
+        .v72-page-wrapper,
+        .canva-page-block {
+          height: auto !important;
+          min-height: 0 !important;
+          max-height: none !important;
+          overflow: visible !important;
+        }
+        #drop-area {
+          padding-bottom: 40px !important;
+        }
+        #stage-canva {
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: center !important;
+          width: 100% !important;
+          padding: 8px 6px 60px 6px !important;
+          box-sizing: border-box !important;
+        }
+        #canva-paper-canvas,
+        .canva-page-block {
+          max-width: 100% !important;
+          margin-left: auto !important;
+          margin-right: auto !important;
+          box-sizing: border-box !important;
+        }
+        #canva-multi-pages-stack {
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: center !important;
+          gap: 28px !important;
+          width: 100% !important;
+        }
+        @media (max-width: 900px) {
+          body {
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+          }
+          #v73-view-control-bar {
+            width: 96% !important;
+            box-sizing: border-box !important;
+            padding: 6px 8px !important;
+          }
+        }
+      `;
+      document.head.appendChild(st);
+    })();
 
   </script>
 </body>
