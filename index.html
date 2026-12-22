@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DigiHub — Photo &amp; PDF Editor PRO v7.5</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v7.6</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -7348,6 +7348,166 @@
       } else if (totalPages > 1 && window.canvaViewMode === 'stack') {
         if (stage) stage.style.display = 'none';
         if (stack) stack.style.display = 'flex';
+      }
+    };
+
+  
+    // =========================================================================
+    // v7.6 PATCH:
+    // 1) No black bar around Undo/Redo - clean transparent floating bar
+    // 2) 3D glossy circular Undo (↩) & Redo (↪) icon buttons + small count badge
+    // 3) Removes duplicate blue "Undo 0" elements if present
+    // 4) Keeps full-height no-clipping natural window scroll on mobile & desktop
+    // =========================================================================
+    (function injectV76Styles() {
+      if (document.getElementById('v76-styles')) return;
+      const st = document.createElement('style');
+      st.id = 'v76-styles';
+      st.textContent = `
+        #v73-view-control-bar {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          gap: 8px !important;
+          padding: 4px 6px !important;
+          border-radius: 16px !important;
+          background: transparent !important;
+          border: none !important;
+          box-shadow: none !important;
+          width: min(98%, 760px) !important;
+          margin: 4px auto 8px auto !important;
+          position: sticky !important;
+          top: 4px !important;
+          z-index: 120 !important;
+        }
+        .v76-3d-btn {
+          position: relative;
+          width: 38px;
+          height: 38px;
+          border-radius: 50%;
+          border: 1px solid rgba(255, 255, 255, 0.35);
+          background: linear-gradient(145deg, #fbbf24 0%, #d97706 55%, #92400e 100%);
+          color: #111827;
+          font-size: 18px;
+          font-weight: 900;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow:
+            0 4px 10px rgba(0, 0, 0, 0.45),
+            inset 0 2px 3px rgba(255, 255, 255, 0.55),
+            inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+          transition: transform 0.12s ease, opacity 0.15s ease;
+        }
+        .v76-3d-btn:active {
+          transform: translateY(1px) scale(0.95);
+        }
+        .v76-3d-badge {
+          position: absolute;
+          top: -5px;
+          right: -5px;
+          min-width: 18px;
+          height: 18px;
+          padding: 0 4px;
+          border-radius: 999px;
+          background: linear-gradient(145deg, #38bdf8, #0284c7);
+          color: #ffffff;
+          font-size: 10px;
+          font-weight: 800;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: 1.5px solid #0f172a;
+          box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+        }
+        .v76-center-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 4px 8px;
+          border-radius: 999px;
+          background: rgba(15, 23, 42, 0.72);
+          backdrop-filter: blur(8px);
+          border: 1px solid rgba(251, 191, 36, 0.35);
+        }
+        .v76-mini-btn {
+          border: none;
+          border-radius: 999px;
+          padding: 4px 9px;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+          background: rgba(255,255,255,0.12);
+          color: #f8fafc;
+        }
+        .v76-mini-btn.active {
+          background: linear-gradient(135deg, #fbbf24, #d97706);
+          color: #0f172a;
+        }
+        /* Ensure full page scrolls cleanly without clipping */
+        html, body {
+          height: auto !important;
+          min-height: 100vh !important;
+          overflow-x: hidden !important;
+          overflow-y: auto !important;
+        }
+        #drop-area, #stage-canva, #canva-paper-canvas, #canva-multi-pages-stack, .canva-page-block {
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible !important;
+        }
+        /* Hide any old duplicate Undo 0 / blue buttons if injected by earlier markup */
+        .v72-undo-bar, #v72-undo-status, .old-undo-blue {
+          display: none !important;
+        }
+      `;
+      document.head.appendChild(st);
+    })();
+
+    const _v75EnsureBar = ensureV73ControlBar;
+    ensureV73ControlBar = function(totalPages) {
+      const wrap = document.getElementById('stage-canva');
+      if (!wrap) return;
+
+      let bar = document.getElementById('v73-view-control-bar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'v73-view-control-bar';
+        wrap.insertBefore(bar, wrap.firstChild);
+      }
+
+      const isStack = (window.canvaViewMode === 'stack');
+      const curPage = Math.min(totalPages, Math.max(1, window.canvaCurrentPage || 1));
+
+      let centerHtml = '';
+      if (totalPages > 1) {
+        if (!isStack) {
+          centerHtml += `
+            <button type="button" class="v76-mini-btn" onclick="v75StepPage(-1)" ${curPage <= 1 ? 'disabled style="opacity:0.4"' : ''}>◀</button>
+            <span style="font-size:11px;font-weight:700;color:#fde68a;">${curPage}/${totalPages}</span>
+            <button type="button" class="v76-mini-btn" onclick="v75StepPage(1)" ${curPage >= totalPages ? 'disabled style="opacity:0.4"' : ''}>▶</button>
+          `;
+        }
+        centerHtml += `
+          <button type="button" class="v76-mini-btn ${!isStack ? 'active' : ''}" onclick="setCanvaViewMode('single')">1P</button>
+          <button type="button" class="v76-mini-btn ${isStack ? 'active' : ''}" onclick="setCanvaViewMode('stack')">Stack (${totalPages})</button>
+        `;
+      } else {
+        centerHtml = `<span style="font-size:11px;font-weight:700;color:#fde68a;">1/1</span>`;
+      }
+
+      bar.innerHTML = `
+        <button id="v73-undo-btn" type="button" class="v76-3d-btn" title="Undo" onclick="v73Undo()">
+          ↩<span id="v75-undo-count" class="v76-3d-badge">0</span>
+        </button>
+        <div class="v76-center-pill">${centerHtml}</div>
+        <button id="v73-redo-btn" type="button" class="v76-3d-btn" title="Redo" onclick="v73Redo()">
+          ↪<span id="v75-redo-count" class="v76-3d-badge">0</span>
+        </button>
+      `;
+      if (typeof updateV73UndoRedoButtons === 'function') {
+        updateV73UndoRedoButtons();
       }
     };
 
