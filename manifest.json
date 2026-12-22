@@ -1,7 +1,7 @@
 {
-  "name": "PDF Canva Editor",
-  "short_name": "PDF Canva",
-  "description": "PDF Canva Editor PRO — Studio, Scan, ID Card, Malayalam OCR & Special Work",
+  "name": "Digi Photo & PDF Editor",
+  "short_name": "DigiHub",
+  "description": "Digi Photo & PDF Editor PRO — Studio, Scan, ID Card, Malayalam OCR & Special Work",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pdf-canva-editor-v6-8-complete';
+const CACHE_NAME = 'digi-photo-pdf-editor-v6-9-auto-fit';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

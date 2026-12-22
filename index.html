@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DiGi HuB PDF Editor PRO v5.7 — Dynamic Paper Screen &amp; 3D Sculpted Icons</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v6.9</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -1746,7 +1746,7 @@
           </div>
           <div class="main-app-heading">
             <span class="heading-digi">DiGi HuB</span>
-            <span class="heading-rest">PDF Editor</span>
+            <span class="heading-rest">Photo &amp; PDF Editor</span>
             <span class="heading-pro-sup">PRO</span>
             <span class="ver-pill">v5.7</span>
           </div>
@@ -2151,6 +2151,7 @@
                 <div class="field-box">
                   <label>Unit</label>
                   <select id="canva-frame-unit" onchange="recomputeCanvaCapacity()">
+                    <option value="AUTO">AUTO</option>
                     <option value="cm" selected>CM</option>
                     <option value="in">Inch</option>
                     <option value="mm">MM</option>
@@ -5890,6 +5891,187 @@
         pill.innerText = `ഈ പേപ്പറിൽ കൊള്ളാവുന്നവ: ${m.maxFit}/പേജ് | ആകെ ഫോട്ടോകൾ: ${canvaFrames.length} | പേജുകൾ: ${totalPages}`;
       }
       renderCanvaStudio();
+    };
+
+
+    // =========================================================================
+    // v6.9 PATCH:
+    // 1) 'AUTO' option in Canva Photo Size Unit: automatically chooses the
+    //    best grid based on photo count (e.g., 5 -> 6 grid, 9 -> 3x3, 10 -> 12 grid)
+    //    and calculates exact photo width & height to fit the active paper!
+    // 2) 'Fit / Unfit' (Cover / Contain) toggle for Canva Studio frames
+    //    so photos can keep their exact full ratio (Fit) or fill the frame (Unfit).
+    // 3) Preserves 100% of existing UI, gap/grid, borders, alignment, presets,
+    //    multi-page nav, Scan, ID Card, OCR, PDF Compressor & Special Work!
+    // =========================================================================
+
+    let canvaPhotoFitMode = 'cover'; // 'cover' = Unfit (Fill Frame), 'contain' = Fit (Full Ratio)
+
+    function getAutoGridForCount(count) {
+      const n = Math.max(1, parseInt(count) || 1);
+      const isLandscape = canvaPaperMm.w >= canvaPaperMm.h;
+      let cols = 1, rows = 1;
+      if (n === 1) { cols = 1; rows = 1; }
+      else if (n === 2) { cols = isLandscape ? 2 : 1; rows = isLandscape ? 1 : 2; }
+      else if (n <= 4) { cols = 2; rows = 2; }
+      else if (n <= 6) { cols = isLandscape ? 3 : 2; rows = isLandscape ? 2 : 3; } // 5 -> 6 grid
+      else if (n <= 9) { cols = 3; rows = 3; } // 9 -> 3x3
+      else if (n <= 12) { cols = isLandscape ? 4 : 3; rows = isLandscape ? 3 : 4; } // 10 -> 12 grid
+      else if (n <= 16) { cols = 4; rows = 4; }
+      else if (n <= 20) { cols = isLandscape ? 5 : 4; rows = isLandscape ? 4 : 5; }
+      else {
+        cols = Math.ceil(Math.sqrt(n));
+        rows = Math.ceil(n / cols);
+      }
+      return { cols, rows, slots: cols * rows };
+    }
+
+    // Inject Fit / Unfit control inside Canva section 2
+    (function injectV69FitControl() {
+      const toolsCanva = document.getElementById('tools-canva');
+      if (!toolsCanva || document.getElementById('canva-photo-fit-mode')) return;
+      const boxes = toolsCanva.querySelectorAll('.custom-paper-box');
+      if (boxes.length < 2) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'field-box';
+      wrap.style.marginTop = '4px';
+      wrap.innerHTML = `
+        <label>Photo Fit / Unfit Mode</label>
+        <select id="canva-photo-fit-mode" onchange="setCanvaPhotoFitMode(this.value)">
+          <option value="cover" selected>Unfit (Fill Frame / Crop)</option>
+          <option value="contain">Fit (Full Ratio / No Crop)</option>
+        </select>
+      `;
+      boxes[1].appendChild(wrap);
+    })();
+
+    function setCanvaPhotoFitMode(mode) {
+      canvaPhotoFitMode = (mode === 'contain') ? 'contain' : 'cover';
+      renderCanvaStudio();
+      const status = document.getElementById('status-msg');
+      if (status) {
+        status.innerText = canvaPhotoFitMode === 'contain'
+          ? 'Photo Fit: Full Ratio (No Crop)'
+          : 'Photo Unfit: Fill Frame';
+      }
+    }
+
+    // Override getCanvaUnitMetrics to support 'AUTO' unit
+    const _v68GetCanvaUnitMetrics = getCanvaUnitMetrics;
+    getCanvaUnitMetrics = function() {
+      const fUnitEl = document.getElementById('canva-frame-unit');
+      const fUnit = fUnitEl ? fUnitEl.value : 'cm';
+      if (fUnit !== 'AUTO') {
+        return _v68GetCanvaUnitMetrics();
+      }
+
+      const rawGap = parseFloat(document.getElementById('canva-grid-gap')?.value);
+      const gridVal = isNaN(rawGap) || rawGap < 0 ? 0 : rawGap;
+      const gUnit = document.getElementById('canva-grid-unit')?.value || 'cm';
+      const gapMm = toMm(gridVal, gUnit);
+
+      const targetEl = document.getElementById('canva-target-count');
+      const count = Math.max(1, parseInt(targetEl?.value) || canvaFrames.length || 1);
+      const autoGrid = getAutoGridForCount(count);
+
+      const availW = Math.max(10, canvaPaperMm.w - Math.max(0, autoGrid.cols - 1) * gapMm);
+      const availH = Math.max(10, canvaPaperMm.h - Math.max(0, autoGrid.rows - 1) * gapMm);
+      const photoWMm = Math.max(4, availW / autoGrid.cols);
+      const photoHMm = Math.max(4, availH / autoGrid.rows);
+
+      return {
+        fw: +(photoWMm / 10).toFixed(1),
+        fh: +(photoHMm / 10).toFixed(1),
+        fUnit: 'AUTO',
+        photoWMm,
+        photoHMm,
+        gridVal,
+        gapMm,
+        cellWMm: photoWMm + gapMm,
+        cellHMm: photoHMm + gapMm,
+        cols: autoGrid.cols,
+        rows: autoGrid.rows,
+        maxFit: autoGrid.slots
+      };
+    };
+
+    // Apply Fit/Unfit object-fit to rendered Canva preview frames
+    const _v68RenderCanvaStudio = renderCanvaStudio;
+    renderCanvaStudio = function() {
+      _v68RenderCanvaStudio();
+      const objFit = canvaPhotoFitMode === 'contain' ? 'contain' : 'cover';
+      document.querySelectorAll('#stage-canva .canva-photo-inner img').forEach(img => {
+        img.style.objectFit = objFit;
+      });
+    };
+
+    // Apply Fit/Unfit when building high-res print/export canvas
+    const _v68BuildCanvaHighResCanvas = buildCanvaHighResCanvas;
+    buildCanvaHighResCanvas = function() {
+      const pxPerMm = 11.811;
+      const out = document.createElement('canvas');
+      out.width = Math.round(canvaPaperMm.w * pxPerMm);
+      out.height = Math.round(canvaPaperMm.h * pxPerMm);
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+
+      const m = getCanvaUnitMetrics();
+      const useBorder = studioSwitches.cutBorderEnabled;
+      const padMm = useBorder ? m.gapMm / 2 : 0;
+
+      canvaFrames.forEach((f) => {
+        const dx = f.xMm * pxPerMm;
+        const dy = f.yMm * pxPerMm;
+        const dw = f.wMm * pxPerMm;
+        const dh = f.hMm * pxPerMm;
+
+        if (studioSwitches.autoBgEnabled) {
+          ctx.fillStyle = passportBgColor;
+          ctx.fillRect(dx, dy, dw, dh);
+        }
+
+        if (f.img) {
+          const imgRatio = f.img.width / f.img.height;
+          const frameRatio = dw / dh;
+          if (canvaPhotoFitMode === 'contain') {
+            let drawW = dw, drawH = dh, offX = dx, offY = dy;
+            if (imgRatio > frameRatio) {
+              drawH = dw / imgRatio;
+              offY = dy + (dh - drawH) / 2;
+            } else {
+              drawW = dh * imgRatio;
+              offX = dx + (dw - drawW) / 2;
+            }
+            ctx.drawImage(f.img, 0, 0, f.img.width, f.img.height, offX, offY, drawW, drawH);
+          } else {
+            let sx = 0, sy = 0, sw = f.img.width, sh = f.img.height;
+            if (imgRatio > frameRatio) {
+              sw = f.img.height * frameRatio;
+              sx = (f.img.width - sw) / 2;
+            } else {
+              sh = f.img.width / frameRatio;
+              sy = (f.img.height - sh) / 2;
+            }
+            ctx.drawImage(f.img, sx, sy, sw, sh, dx, dy, dw, dh);
+          }
+        }
+
+        if (useBorder && padMm > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([10, 6]);
+          ctx.strokeRect(
+            (f.xMm - padMm) * pxPerMm,
+            (f.yMm - padMm) * pxPerMm,
+            (f.wMm + padMm * 2) * pxPerMm,
+            (f.hMm + padMm * 2) * pxPerMm
+          );
+          ctx.restore();
+        }
+      });
+      return out;
     };
 
   </script>
