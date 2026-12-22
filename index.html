@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DigiHub — Photo &amp; PDF Editor PRO v6.9</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v7.0</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -2245,6 +2245,44 @@
                 <button type="button" class="mini-btn" onclick="setQuickGridGap(0.5)">0.5</button>
                 <button type="button" class="mini-btn" onclick="setQuickGridGap(1)">1</button>
                 <button type="button" class="mini-btn" onclick="setQuickGridGap(2)">2</button>
+              </div>
+            </div>
+
+            <div class="custom-paper-box" id="canva-outer-margin-box">
+              <div style="font-size:0.76rem; font-weight:800; color:#38bdf8;">4A. OUTER MARGIN / FRAME GAP (PRINT SAFE)</div>
+              <div class="graphic-switch-grid">
+                <div class="graphic-switch-card is-on" id="sw-outer-margin" onclick="toggleOuterMarginSwitch()">
+                  <div class="g-switch-label">
+                    <span class="g-switch-title">OUTER MARGIN</span>
+                    <span class="g-switch-state" id="sw-outer-margin-state">ON (Active)</span>
+                  </div>
+                  <div class="g-switch-track"><div class="g-switch-thumb"><div class="g-switch-led"></div></div></div>
+                </div>
+                <div class="field-box" style="justify-content:center;">
+                  <label>Quick Preset</label>
+                  <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                    <button type="button" class="mini-btn" onclick="setQuickOuterMargin(0)">0</button>
+                    <button type="button" class="mini-btn" onclick="setQuickOuterMargin(0.1)">0.1</button>
+                    <button type="button" class="mini-btn" onclick="setQuickOuterMargin(0.2)">0.2</button>
+                    <button type="button" class="mini-btn" onclick="setQuickOuterMargin(0.3)">0.3</button>
+                  </div>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 94px auto; gap:8px; align-items:end;">
+                <div class="field-box">
+                  <label>Outer Margin Size</label>
+                  <input type="number" id="canva-outer-margin" step="0.05" min="0" value="0.1" oninput="updateCanvaOuterMargin()">
+                </div>
+                <div class="field-box">
+                  <label>Unit</label>
+                  <select id="canva-outer-unit" onchange="updateCanvaOuterMargin()">
+                    <option value="cm" selected>CM</option>
+                    <option value="mm">MM</option>
+                    <option value="in">Inch</option>
+                    <option value="px">PX</option>
+                  </select>
+                </div>
+                <button class="action-btn btn-glow-blue" style="padding:10px 14px;" onclick="updateCanvaOuterMargin()">APPLY</button>
               </div>
             </div>
 
@@ -6072,6 +6110,319 @@
         }
       });
       return out;
+    };
+
+  
+    // =========================================================================
+    // v7.0 PATCH:
+    // 1) Outer Margin / Frame Gap Tab (Default 0.1, ON/OFF toggle, custom value & unit)
+    //    Protects all 4 sides from printer edge clipping during preview, print & PDF export!
+    // 2) Unlimited Undo System (tracks Canva state changes & restores step-by-step)
+    //    Adds an Undo button (+ badge) to the Canva Studio header/toolbar and Ctrl+Z support.
+    // 3) Default Gap = 0.1; Target Count changes auto-flow overflow photos to next page
+    //    without deleting or losing any uploaded photos.
+    // (Preserves 100% of existing UI, CSS, Scan, ID Card, OCR, PDF, Special Work & v6.9 features!)
+    // =========================================================================
+
+    let outerMarginEnabled = true;
+    let canvaUndoStack = [];
+    let canvaIsRestoringUndo = false;
+
+    function getCanvaOuterMarginMm() {
+      if (!outerMarginEnabled) return 0;
+      const valEl = document.getElementById('canva-outer-margin');
+      const unitEl = document.getElementById('canva-outer-unit');
+      const raw = valEl ? parseFloat(valEl.value) : 0.1;
+      const v = (isNaN(raw) || raw < 0) ? 0 : raw;
+      const u = unitEl ? unitEl.value : 'cm';
+      return toMm(v, u);
+    }
+
+    function toggleOuterMarginSwitch() {
+      pushCanvaUndoState();
+      outerMarginEnabled = !outerMarginEnabled;
+      const card = document.getElementById('sw-outer-margin');
+      const st = document.getElementById('sw-outer-margin-state');
+      if (card) card.classList.toggle('is-on', outerMarginEnabled);
+      if (st) st.innerText = outerMarginEnabled ? 'ON (Active)' : 'OFF (No Margin)';
+      recomputeCanvaCapacity();
+    }
+
+    function setQuickOuterMargin(val) {
+      pushCanvaUndoState();
+      const inp = document.getElementById('canva-outer-margin');
+      if (inp) inp.value = val;
+      if (val > 0 && !outerMarginEnabled) {
+        outerMarginEnabled = true;
+        const card = document.getElementById('sw-outer-margin');
+        const st = document.getElementById('sw-outer-margin-state');
+        if (card) card.classList.add('is-on');
+        if (st) st.innerText = 'ON (Active)';
+      } else if (val === 0 && outerMarginEnabled) {
+        outerMarginEnabled = false;
+        const card = document.getElementById('sw-outer-margin');
+        const st = document.getElementById('sw-outer-margin-state');
+        if (card) card.classList.remove('is-on');
+        if (st) st.innerText = 'OFF (No Margin)';
+      }
+      recomputeCanvaCapacity();
+    }
+
+    function updateCanvaOuterMargin() {
+      recomputeCanvaCapacity();
+    }
+
+    // Unlimited Undo snapshot helpers
+    function snapshotCanvaState() {
+      return {
+        canvaPaperMm: { ...canvaPaperMm },
+        paperW: document.getElementById('canva-paper-w')?.value,
+        paperH: document.getElementById('canva-paper-h')?.value,
+        paperUnit: document.getElementById('canva-paper-unit')?.value,
+        frameW: document.getElementById('canva-frame-w')?.value,
+        frameH: document.getElementById('canva-frame-h')?.value,
+        frameUnit: document.getElementById('canva-frame-unit')?.value,
+        targetCount: document.getElementById('canva-target-count')?.value,
+        gridGap: document.getElementById('canva-grid-gap')?.value,
+        gridUnit: document.getElementById('canva-grid-unit')?.value,
+        outerMargin: document.getElementById('canva-outer-margin')?.value,
+        outerUnit: document.getElementById('canva-outer-unit')?.value,
+        outerMarginEnabled,
+        canvaAlignH,
+        canvaAlignV,
+        canvaOffsetXMm,
+        canvaOffsetYMm,
+        canvaPhotoFitMode,
+        canvaFrames: canvaFrames.map(f => ({ ...f })),
+        canvaBackupFrames: canvaBackupFrames.map(f => ({ ...f })),
+        selectedCanvaFrameId
+      };
+    }
+
+    function pushCanvaUndoState() {
+      if (canvaIsRestoringUndo) return;
+      canvaUndoStack.push(snapshotCanvaState());
+      updateCanvaUndoUI();
+    }
+
+    function undoCanvaAction() {
+      if (!canvaUndoStack.length) {
+        const s = document.getElementById('status-msg');
+        if (s) s.innerText = 'Nothing to Undo';
+        return;
+      }
+      canvaIsRestoringUndo = true;
+      const prev = canvaUndoStack.pop();
+      try {
+        canvaPaperMm = prev.canvaPaperMm;
+        if (document.getElementById('canva-paper-w')) document.getElementById('canva-paper-w').value = prev.paperW;
+        if (document.getElementById('canva-paper-h')) document.getElementById('canva-paper-h').value = prev.paperH;
+        if (document.getElementById('canva-paper-unit')) document.getElementById('canva-paper-unit').value = prev.paperUnit;
+        if (document.getElementById('canva-frame-w')) document.getElementById('canva-frame-w').value = prev.frameW;
+        if (document.getElementById('canva-frame-h')) document.getElementById('canva-frame-h').value = prev.frameH;
+        if (document.getElementById('canva-frame-unit')) document.getElementById('canva-frame-unit').value = prev.frameUnit;
+        if (document.getElementById('canva-target-count')) document.getElementById('canva-target-count').value = prev.targetCount;
+        if (document.getElementById('canva-grid-gap')) document.getElementById('canva-grid-gap').value = prev.gridGap;
+        if (document.getElementById('canva-grid-unit')) document.getElementById('canva-grid-unit').value = prev.gridUnit;
+        if (document.getElementById('canva-outer-margin')) document.getElementById('canva-outer-margin').value = prev.outerMargin;
+        if (document.getElementById('canva-outer-unit')) document.getElementById('canva-outer-unit').value = prev.outerUnit;
+        outerMarginEnabled = prev.outerMarginEnabled;
+        const omCard = document.getElementById('sw-outer-margin');
+        const omSt = document.getElementById('sw-outer-margin-state');
+        if (omCard) omCard.classList.toggle('is-on', outerMarginEnabled);
+        if (omSt) omSt.innerText = outerMarginEnabled ? 'ON (Active)' : 'OFF (No Margin)';
+
+        canvaAlignH = prev.canvaAlignH;
+        canvaAlignV = prev.canvaAlignV;
+        canvaOffsetXMm = prev.canvaOffsetXMm;
+        canvaOffsetYMm = prev.canvaOffsetYMm;
+        if (document.getElementById('canva-offset-x')) document.getElementById('canva-offset-x').value = canvaOffsetXMm;
+        if (document.getElementById('canva-offset-y')) document.getElementById('canva-offset-y').value = canvaOffsetYMm;
+        canvaPhotoFitMode = prev.canvaPhotoFitMode;
+        if (document.getElementById('canva-photo-fit-mode')) document.getElementById('canva-photo-fit-mode').value = canvaPhotoFitMode;
+
+        canvaFrames = prev.canvaFrames;
+        canvaBackupFrames = prev.canvaBackupFrames;
+        selectedCanvaFrameId = prev.selectedCanvaFrameId;
+
+        updateV68AlignButtons();
+        renderCanvaStudio();
+        const s = document.getElementById('status-msg');
+        if (s) s.innerText = `Undo applied (${canvaUndoStack.length} left)`;
+      } finally {
+        canvaIsRestoringUndo = false;
+        updateCanvaUndoUI();
+      }
+    }
+
+    function updateCanvaUndoUI() {
+      const btn = document.getElementById('canva-undo-btn');
+      if (btn) {
+        btn.disabled = canvaUndoStack.length === 0;
+        btn.innerText = `↩ UNDO (${canvaUndoStack.length})`;
+      }
+    }
+
+    // Inject Undo button in Canva Studio toolbar (right above the canvas stage)
+    (function injectV70UndoBtn() {
+      const stageWrap = document.getElementById('stage-canva');
+      if (!stageWrap || document.getElementById('canva-undo-btn')) return;
+      const bar = document.createElement('div');
+      bar.style.cssText = 'display:flex; gap:8px; align-items:center; justify-content:center; width:100%; margin-bottom:4px;';
+      bar.innerHTML = `<button type="button" id="canva-undo-btn" class="canva-nav-btn" disabled onclick="undoCanvaAction()" title="Unlimited Undo (Ctrl+Z)">↩ UNDO (0)</button>`;
+      stageWrap.insertBefore(bar, stageWrap.firstChild);
+    })();
+
+    // Ctrl+Z shortcut for Unlimited Undo when in Canva Studio
+    document.addEventListener('keydown', (e) => {
+      if (currentTab === 'canva' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoCanvaAction();
+      }
+    });
+
+    // Hook Undo snapshots onto key mutating actions
+    const _v69DeleteSingle = deleteSingleCanvaFrameWithConfirm;
+    deleteSingleCanvaFrameWithConfirm = function(frameId) {
+      pushCanvaUndoState();
+      return _v69DeleteSingle(frameId);
+    };
+
+    const _v69SetFrameCount = setCanvaFrameCount;
+    setCanvaFrameCount = function(desiredCount) {
+      pushCanvaUndoState();
+      return _v69SetFrameCount(desiredCount);
+    };
+
+    const _v69AddFrame = addCanvaFrame;
+    addCanvaFrame = function() {
+      pushCanvaUndoState();
+      return _v69AddFrame();
+    };
+
+    const _v69ResetWorkspace = resetWorkspace;
+    resetWorkspace = function() {
+      if (currentTab === 'canva') pushCanvaUndoState();
+      return _v69ResetWorkspace();
+    };
+
+    const _v69SetAlignH = setCanvaAlignH;
+    setCanvaAlignH = function(mode) {
+      pushCanvaUndoState();
+      return _v69SetAlignH(mode);
+    };
+
+    const _v69SetAlignV = setCanvaAlignV;
+    setCanvaAlignV = function(mode) {
+      pushCanvaUndoState();
+      return _v69SetAlignV(mode);
+    };
+
+    const _v69Nudge = nudgeCanvaGroup;
+    nudgeCanvaGroup = function(dx, dy) {
+      pushCanvaUndoState();
+      return _v69Nudge(dx, dy);
+    };
+
+    const _v69SetFitMode = setCanvaPhotoFitMode;
+    setCanvaPhotoFitMode = function(mode) {
+      pushCanvaUndoState();
+      return _v69SetFitMode(mode);
+    };
+
+    // Update getCanvaUnitMetrics to subtract Outer Margin (all 4 sides) from usable paper area
+    const _v69GetMetrics = getCanvaUnitMetrics;
+    getCanvaUnitMetrics = function() {
+      const m = _v69GetMetrics();
+      const outerMm = getCanvaOuterMarginMm();
+      const usableW = Math.max(10, canvaPaperMm.w - outerMm * 2);
+      const usableH = Math.max(10, canvaPaperMm.h - outerMm * 2);
+
+      if (m.fUnit === 'AUTO') {
+        const availW = Math.max(10, usableW - Math.max(0, m.cols - 1) * m.gapMm);
+        const availH = Math.max(10, usableH - Math.max(0, m.rows - 1) * m.gapMm);
+        const photoWMm = Math.max(4, availW / m.cols);
+        const photoHMm = Math.max(4, availH / m.rows);
+        return {
+          ...m,
+          outerMm,
+          usableW,
+          usableH,
+          photoWMm,
+          photoHMm,
+          fw: +(photoWMm / 10).toFixed(1),
+          fh: +(photoHMm / 10).toFixed(1),
+          cellWMm: photoWMm + m.gapMm,
+          cellHMm: photoHMm + m.gapMm
+        };
+      }
+
+      const cols = Math.max(1, Math.floor((usableW + m.gapMm + 0.5) / (m.photoWMm + m.gapMm)));
+      const rows = Math.max(1, Math.floor((usableH + m.gapMm + 0.5) / (m.photoHMm + m.gapMm)));
+      return {
+        ...m,
+        outerMm,
+        usableW,
+        usableH,
+        cols,
+        rows,
+        maxFit: Math.max(1, cols * rows)
+      };
+    };
+
+    // Update applyCanvaGridAndAlign to respect Outer Margin on all 4 sides
+    applyCanvaGridAndAlign = function() {
+      const m = getCanvaUnitMetrics();
+      const gapMm = m.gapMm;
+      const outerMm = m.outerMm || 0;
+      const perPage = Math.max(1, m.maxFit || 1);
+      const cols = Math.max(1, m.cols || 1);
+
+      if (canvaFrames.length > 0) {
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        for (let p = 0; p < totalPages; p++) {
+          const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
+          const countInPage = slice.length;
+          const usedCols = Math.min(cols, countInPage);
+          const usedRows = Math.ceil(countInPage / cols);
+
+          const groupW = usedCols * m.photoWMm + Math.max(0, usedCols - 1) * gapMm;
+          const groupH = usedRows * m.photoHMm + Math.max(0, usedRows - 1) * gapMm;
+
+          const usableW = Math.max(10, canvaPaperMm.w - outerMm * 2);
+          const usableH = Math.max(10, canvaPaperMm.h - outerMm * 2);
+
+          let baseX = outerMm;
+          if (canvaAlignH === 'center') baseX = outerMm + (usableW - groupW) / 2;
+          else if (canvaAlignH === 'right') baseX = canvaPaperMm.w - outerMm - groupW;
+
+          let baseY = outerMm;
+          if (canvaAlignV === 'middle') baseY = outerMm + (usableH - groupH) / 2;
+          else if (canvaAlignV === 'bottom') baseY = canvaPaperMm.h - outerMm - groupH;
+
+          baseX += canvaOffsetXMm;
+          baseY += canvaOffsetYMm;
+
+          slice.forEach((f, idxInPage) => {
+            f.wMm = m.photoWMm;
+            f.hMm = m.photoHMm;
+            f.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
+
+            const col = idxInPage % cols;
+            const row = Math.floor(idxInPage / cols);
+
+            f.xMm = baseX + col * (f.wMm + gapMm);
+            f.yMm = baseY + row * (f.hMm + gapMm);
+          });
+        }
+      }
+
+      const pill = document.getElementById('canva-capacity-pill');
+      if (pill) {
+        const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+        pill.innerText = `ഈ പേപ്പറിൽ: ${m.maxFit}/പേജ് | ആകെ: ${canvaFrames.length} | പേജുകൾ: ${totalPages} | Outer Margin: ${outerMarginEnabled ? (document.getElementById('canva-outer-margin')?.value || 0.1) + ' ' + (document.getElementById('canva-outer-unit')?.value || 'cm').toUpperCase() : 'OFF'}`;
+      }
+      renderCanvaStudio();
     };
 
   </script>

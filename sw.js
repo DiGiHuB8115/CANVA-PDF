@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digi-photo-pdf-editor-v6-9-auto-fit';
+const CACHE_NAME = 'digi-photo-pdf-editor-v7-0-outer-undo';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
