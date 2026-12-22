@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DigiHub — Photo &amp; PDF Editor PRO v7.4</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v7.5</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -7178,6 +7178,178 @@
       `;
       document.head.appendChild(st);
     })();
+
+  
+    // =========================================================================
+    // v7.5 PATCH:
+    // 1) Default to SINGLE VIEW (one full page at a time with Prev/Next)
+    // 2) Toggle to ALL PAGES (Stack View) for vertical scroll & cross-page drag
+    // 3) Compact edge Undo (↩) & Redo (↪) arrow icons with history counts
+    // 4) Full-height no-clipping CSS for mobile and desktop
+    // =========================================================================
+    window.canvaViewMode = 'single';
+    window.canvaCurrentPage = window.canvaCurrentPage || 1;
+    window.canvaRedoStack = window.canvaRedoStack || [];
+
+    (function injectV75Styles() {
+      if (document.getElementById('v75-styles')) return;
+      const st = document.createElement('style');
+      st.id = 'v75-styles';
+      st.textContent = `
+        #v73-view-control-bar {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          gap: 6px !important;
+          padding: 5px 8px !important;
+          border-radius: 999px !important;
+          background: rgba(15, 23, 42, 0.92) !important;
+          border: 1px solid rgba(245, 158, 11, 0.45) !important;
+          width: min(96%, 720px) !important;
+          margin: 6px auto 10px auto !important;
+          position: sticky !important;
+          top: 6px !important;
+          z-index: 120 !important;
+        }
+        .v75-edge-group {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+        }
+        .v75-icon-btn {
+          border: none;
+          border-radius: 999px;
+          padding: 5px 9px;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          background: #1f2937;
+          color: #f9fafb;
+          line-height: 1;
+        }
+        .v75-icon-btn.active {
+          background: #f59e0b;
+          color: #111827;
+        }
+        .v75-count {
+          font-size: 11px;
+          font-weight: 700;
+          color: #fbbf24;
+          min-width: 18px;
+          text-align: center;
+        }
+        .v75-center-group {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          flex-wrap: wrap;
+          justify-content: center;
+        }
+      `;
+      document.head.appendChild(st);
+    })();
+
+    function v75StepPage(delta) {
+      const m = getCanvaUnitMetrics();
+      const perPage = getTargetPerPageCount(m);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      window.canvaCurrentPage = Math.min(totalPages, Math.max(1, (window.canvaCurrentPage || 1) + delta));
+      if (typeof canvaCurrentPage !== 'undefined') {
+        canvaCurrentPage = window.canvaCurrentPage;
+      }
+      renderCanvaStudio();
+    }
+
+    function updateV73UndoRedoButtons() {
+      const uCount = (typeof canvaUndoStack !== 'undefined') ? canvaUndoStack.length : 0;
+      const rCount = window.canvaRedoStack ? window.canvaRedoStack.length : 0;
+      const undoBtn = document.getElementById('v73-undo-btn');
+      const redoBtn = document.getElementById('v73-redo-btn');
+      const uCountEl = document.getElementById('v75-undo-count');
+      const rCountEl = document.getElementById('v75-redo-count');
+      if (undoBtn) {
+        undoBtn.disabled = uCount === 0;
+        undoBtn.style.opacity = uCount === 0 ? '0.4' : '1';
+      }
+      if (redoBtn) {
+        redoBtn.disabled = rCount === 0;
+        redoBtn.style.opacity = rCount === 0 ? '0.4' : '1';
+      }
+      if (uCountEl) uCountEl.textContent = String(uCount);
+      if (rCountEl) rCountEl.textContent = String(rCount);
+    }
+
+    function ensureV73ControlBar(totalPages) {
+      const wrap = document.getElementById('stage-canva');
+      if (!wrap) return;
+
+      let bar = document.getElementById('v73-view-control-bar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'v73-view-control-bar';
+        wrap.insertBefore(bar, wrap.firstChild);
+      }
+
+      const isStack = (window.canvaViewMode === 'stack');
+      const curPage = Math.min(totalPages, Math.max(1, window.canvaCurrentPage || 1));
+
+      let centerHtml = '';
+      if (totalPages > 1) {
+        if (!isStack) {
+          centerHtml += `
+            <button type="button" class="v75-icon-btn" onclick="v75StepPage(-1)" ${curPage <= 1 ? 'disabled style="opacity:0.45"' : ''}>◀</button>
+            <span style="font-size:11px;font-weight:700;color:#e5e7eb;">${curPage}/${totalPages}</span>
+            <button type="button" class="v75-icon-btn" onclick="v75StepPage(1)" ${curPage >= totalPages ? 'disabled style="opacity:0.45"' : ''}>▶</button>
+          `;
+        }
+        centerHtml += `
+          <button type="button" class="v75-icon-btn ${!isStack ? 'active' : ''}" onclick="setCanvaViewMode('single')">1P</button>
+          <button type="button" class="v75-icon-btn ${isStack ? 'active' : ''}" onclick="setCanvaViewMode('stack')">Stack (${totalPages})</button>
+        `;
+      } else {
+        centerHtml = `<span style="font-size:11px;font-weight:700;color:#cbd5e1;">P 1/1</span>`;
+      }
+
+      bar.innerHTML = `
+        <div class="v75-edge-group">
+          <button id="v73-undo-btn" type="button" class="v75-icon-btn" title="Undo" onclick="v73Undo()">↩</button>
+          <span id="v75-undo-count" class="v75-count">0</span>
+        </div>
+        <div class="v75-center-group">${centerHtml}</div>
+        <div class="v75-edge-group">
+          <span id="v75-redo-count" class="v75-count">0</span>
+          <button id="v73-redo-btn" type="button" class="v75-icon-btn" title="Redo" onclick="v73Redo()">↪</button>
+        </div>
+      `;
+      updateV73UndoRedoButtons();
+    }
+
+    const _v74RenderCanvaStudio = renderCanvaStudio;
+    renderCanvaStudio = function() {
+      const m = getCanvaUnitMetrics();
+      const perPage = getTargetPerPageCount(m);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+      window.canvaCurrentPage = Math.min(totalPages, Math.max(1, window.canvaCurrentPage || 1));
+      if (typeof canvaCurrentPage !== 'undefined') {
+        canvaCurrentPage = window.canvaCurrentPage;
+      }
+
+      canvaShowAllPages = (totalPages > 1 && window.canvaViewMode === 'stack');
+
+      _v74RenderCanvaStudio();
+      ensureV73ControlBar(totalPages);
+
+      const stage = document.getElementById('canva-paper-canvas');
+      const stack = document.getElementById('canva-multi-pages-stack');
+
+      if (totalPages > 1 && window.canvaViewMode === 'single') {
+        if (stage) stage.style.display = '';
+        if (stack) stack.style.display = 'none';
+      } else if (totalPages > 1 && window.canvaViewMode === 'stack') {
+        if (stage) stage.style.display = 'none';
+        if (stack) stack.style.display = 'flex';
+      }
+    };
 
   </script>
 </body>
