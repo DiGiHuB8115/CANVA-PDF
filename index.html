@@ -7797,184 +7797,76 @@
 
   </script>
 
-  <style id="v79-fullpaper-fix">
-    /* 1. Hide old duplicate center blue UNDO (0) button */
-    #canva-undo-btn {
-      display: none !important;
-    }
+  
+  
 
-    /* 2. CRITICAL FIX: Never force height:auto !important on the paper canvas itself,
-       because all photo slots are position:absolute inside it!
-       Only the outer wrappers should expand to fit the canvas height cleanly. */
-    #canva-paper-canvas,
-    #canva-multi-pages-stack .canva-paper-canvas {
+
+
+
+<style id="v81-fullpaper-layout-fix">
+  #canva-undo-btn { display: none !important; }
+
+  #canva-paper-canvas,
+  #canva-multi-pages-stack .canva-paper-canvas {
+    overflow: hidden !important;
+    flex-shrink: 0 !important;
+    box-sizing: content-box !important;
+    max-width: none !important;
+  }
+
+  @media (min-width: 901px) {
+    .monitor-screen {
+      height: calc(100vh - 74px) !important;
       overflow: hidden !important;
-      flex-shrink: 0 !important;
-      box-sizing: content-box !important;
+      display: flex !important;
+      flex-direction: column !important;
     }
-
-    @media (max-width: 900px) {
-      .monitor-screen,
-      #drop-area {
-        position: relative !important;
-        top: auto !important;
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        z-index: 15 !important;
-      }
-      .screen-viewport {
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        padding: 8px 6px 14px 6px !important;
-      }
-      .paper-sheet-frame {
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        padding: 8px 6px !important;
-      }
-      #stage-canva {
-        overflow: visible !important;
-        padding-bottom: 14px !important;
-      }
+    .screen-viewport {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow: auto !important;
+      padding: 12px 14px 36px 14px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
     }
-
-    /* 3. Floating Side Swipe / Quick Scroll Rail for All-Pages Stack View */
-    #v79-side-scroll-rail {
-      display: none;
-      position: fixed;
-      right: 8px;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 999;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 5px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.90);
-      border: 1.5px solid rgba(56, 189, 248, 0.6);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-      backdrop-filter: blur(8px);
+    .paper-sheet-frame.free-workspace-mode {
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      overflow: visible !important;
     }
-    #v79-side-scroll-rail.visible {
-      display: flex;
+  }
+
+  @media (max-width: 900px) {
+    .monitor-screen,
+    #drop-area {
+      position: relative !important;
+      top: auto !important;
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
     }
-    .v79-rail-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      background: linear-gradient(145deg, #0ea5e9, #0369a1);
-      color: #ffffff;
-      font-size: 14px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
-      padding: 0;
+    .screen-viewport {
+      height: auto !important;
+      max-height: none !important;
+      overflow-x: auto !important;
+      overflow-y: visible !important;
+      padding: 8px 6px 16px 6px !important;
     }
-    .v79-rail-label {
-      font-size: 9px;
-      font-weight: 800;
-      color: #fde68a;
-      writing-mode: vertical-rl;
-      text-orientation: mixed;
-      letter-spacing: 0.6px;
-      user-select: none;
+    .paper-sheet-frame {
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+      padding: 8px 6px !important;
     }
-  </style>
-  <script id="v79-fullpaper-script">
-    (function() {
-      function ensureV79SideRail() {
-        let rail = document.getElementById('v79-side-scroll-rail');
-        if (rail) return rail;
-        rail = document.createElement('div');
-        rail.id = 'v79-side-scroll-rail';
-        rail.innerHTML = `
-          <button type="button" class="v79-rail-btn" title="Scroll Up" onclick="window.v79ScrollPage(-1)">▲</button>
-          <span class="v79-rail-label" id="v79-rail-text">PAGES</span>
-          <button type="button" class="v79-rail-btn" title="Scroll Down" onclick="window.v79ScrollPage(1)">▼</button>
-        `;
-        document.body.appendChild(rail);
-        return rail;
-      }
+  }
+</style>
 
-      window.v79ScrollPage = function(dir) {
-        const isMobile = window.innerWidth <= 900;
-        const step = Math.round(window.innerHeight * 0.65);
-        if (isMobile) {
-          window.scrollBy({ top: dir * step, behavior: 'smooth' });
-        } else {
-          const vp = document.querySelector('.screen-viewport');
-          if (vp) vp.scrollBy({ top: dir * step, behavior: 'smooth' });
-          else window.scrollBy({ top: dir * step, behavior: 'smooth' });
-        }
-      };
-
-      const prevRender = window.renderCanvaStudio;
-      if (typeof prevRender === 'function') {
-        window.renderCanvaStudio = function() {
-          prevRender();
-
-          const isMobile = window.innerWidth <= 900;
-          const monitor = document.getElementById('drop-area');
-          if (isMobile && monitor) {
-            monitor.style.maxHeight = 'none';
-            monitor.style.height = 'auto';
-            monitor.style.position = 'relative';
-          }
-
-          // Re-apply explicit pixel height (with !important) so #canva-paper-canvas
-          // NEVER collapses to half-height or clips the bottom row of photos!
-          const m = getCanvaUnitMetrics();
-          const perPage = getTargetPerPageCount(m);
-          const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
-          const availW = isMobile
-            ? Math.max(260, window.innerWidth - 36)
-            : Math.min(820, (document.querySelector('.screen-viewport')?.clientWidth || 640) - 56);
-          const availH = isMobile
-            ? Math.max(280, Math.round(window.innerHeight * 0.62))
-            : Math.max(360, window.innerHeight - 230);
-
-          let scale = availW / canvaPaperMm.w;
-          if ((window.canvaViewMode === 'single' || totalPages === 1) && canvaPaperMm.h * scale > availH) {
-            scale = availH / canvaPaperMm.h;
-          }
-          const dispW = Math.round(canvaPaperMm.w * scale);
-          const dispH = Math.round(canvaPaperMm.h * scale);
-
-          const fixCanvasSize = function(el) {
-            if (!el) return;
-            el.style.setProperty('width', dispW + 'px', 'important');
-            el.style.setProperty('height', dispH + 'px', 'important');
-            el.style.setProperty('min-height', dispH + 'px', 'important');
-            el.style.setProperty('max-height', 'none', 'important');
-          };
-
-          fixCanvasSize(document.getElementById('canva-paper-canvas'));
-          document.querySelectorAll('#canva-multi-pages-stack .canva-paper-canvas').forEach(fixCanvasSize);
-
-          const rail = ensureV79SideRail();
-          const isStack = (window.canvaViewMode === 'stack' && totalPages > 1 && currentTab === 'canva');
-          rail.classList.toggle('visible', isStack);
-          const lbl = document.getElementById('v79-rail-text');
-          if (lbl) lbl.textContent = `${totalPages} PGS`;
-        };
-      }
-    })();
-  </script>
-
-
-
-<script id="v80-overflow-and-page-align-patch">
+<script id="v81-orientation-order-and-fit-patch">
   (function() {
-    // 1. Per-page custom alignment storage { [pageIndex0Based]: { h: 'left'|'center'|'right', v: 'top'|'middle'|'bottom' } }
-    window.canvaPageAlignOverrides = {};
+    window.canvaPageAlignOverrides = window.canvaPageAlignOverrides || {};
 
     function getPhysicalMaxPerPage(m) {
       const outerMm = (typeof getCanvaOuterMarginMm === 'function') ? getCanvaOuterMarginMm() : 0;
@@ -7983,13 +7875,24 @@
       if (m.fUnit === 'AUTO') {
         return Math.max(1, m.maxFit || 1);
       }
-      const cols = Math.max(1, Math.floor((usableW + m.gapMm + 0.5) / (m.photoWMm + m.gapMm)));
-      const rows = Math.max(1, Math.floor((usableH + m.gapMm + 0.5) / (m.photoHMm + m.gapMm)));
+      const cols = Math.max(1, Math.floor((usableW + m.gapMm) / (m.photoWMm + m.gapMm)));
+      const rows = Math.max(1, Math.floor((usableH + m.gapMm) / (m.photoHMm + m.gapMm)));
       return Math.max(1, cols * rows);
     }
 
-    // 2. Inject "Selected Page Only" Alignment Controls right below 4B box
-    function injectV80SelectedPageControls() {
+    function showV81OverflowAlert(physMax, requested) {
+      const banner = document.getElementById('capacity-warning-banner');
+      if (banner) {
+        banner.innerHTML = `⚠️ ഈ പേപ്പറിൽ പരമാവധി <b>${physMax}</b> ഫോട്ടോകളേ കൊള്ളുകയുള്ളൂ (${requested} എണ്ണം കൊള്ളില്ല)! അധികമുള്ളവ അടുത്ത പേജിലേക്ക് മാറ്റിയിരിക്കുന്നു.`;
+        banner.style.display = 'block';
+        clearTimeout(window.__v81AlertTimer);
+        window.__v81AlertTimer = setTimeout(() => {
+          banner.style.display = 'none';
+        }, 5000);
+      }
+    }
+
+    function injectV81SelectedPageControls() {
       const alignBox = document.getElementById('v68-align-box');
       if (!alignBox || document.getElementById('v80-page-align-box')) return;
 
@@ -8022,18 +7925,6 @@
         alignBox.parentNode.insertBefore(box, alignBox.nextSibling);
       } else {
         alignBox.parentNode.appendChild(box);
-      }
-    }
-
-    function showV80OverflowAlert(physMax, requested) {
-      const banner = document.getElementById('capacity-warning-banner');
-      if (banner) {
-        banner.innerHTML = `⚠️ ഈ പേപ്പറിൽ പരമാവധി <b>${physMax}</b> ഫോട്ടോകളേ കൊള്ളുകയുള്ളൂ (${requested} എണ്ണം കൊള്ളില്ല)! അധികമുള്ളവ അടുത്ത പേജിലേക്ക് മാറ്റിയിരിക്കുന്നു.`;
-        banner.style.display = 'block';
-        clearTimeout(window.__v80AlertTimer);
-        window.__v80AlertTimer = setTimeout(() => {
-          banner.style.display = 'none';
-        }, 5000);
       }
     }
 
@@ -8073,8 +7964,6 @@
       window.canvaPageAlignOverrides[pIdx][axis] = val;
       window.v80SyncSelectedPageUI();
       applyCanvaGridAndAlign();
-      const s = document.getElementById('status-msg');
-      if (s) s.innerText = `Page ${pIdx + 1} Alignment Updated (${val.toUpperCase()})`;
     };
 
     window.v80ResetPageAlign = function() {
@@ -8083,8 +7972,6 @@
       delete window.canvaPageAlignOverrides[pIdx];
       window.v80SyncSelectedPageUI();
       applyCanvaGridAndAlign();
-      const s = document.getElementById('status-msg');
-      if (s) s.innerText = `Page ${pIdx + 1} Reset to Global Alignment`;
     };
 
     function refreshV80PageDropdown(totalPages) {
@@ -8102,19 +7989,16 @@
       window.v80SyncSelectedPageUI();
     }
 
-    // 3. Enforce Physical Max Per Page (No Half-Photos on Main Screen) + Per-Page Alignment
-    const _v80OrigGetTarget = getTargetPerPageCount;
     getTargetPerPageCount = function(m) {
-      const requested = _v80OrigGetTarget(m);
+      const raw = parseInt(document.getElementById('canva-target-count')?.value, 10) || 1;
       const physMax = getPhysicalMaxPerPage(m);
-      if (requested > physMax && m.fUnit !== 'AUTO') {
-        showV80OverflowAlert(physMax, requested);
+      if (m.fUnit !== 'AUTO' && raw > physMax) {
+        showV81OverflowAlert(physMax, raw);
         return physMax;
       }
-      return requested;
+      return Math.max(1, raw);
     };
 
-    const _v80OrigApply = applyCanvaGridAndAlign;
     applyCanvaGridAndAlign = function() {
       const m = getCanvaUnitMetrics();
       const gapMm = m.gapMm;
@@ -8124,40 +8008,46 @@
       const perPage = (m.fUnit === 'AUTO') ? rawRequested : Math.min(rawRequested, physMax);
 
       if (m.fUnit !== 'AUTO' && rawRequested > physMax) {
-        showV80OverflowAlert(physMax, rawRequested);
+        showV81OverflowAlert(physMax, rawRequested);
       }
 
       const usableW = Math.max(10, canvaPaperMm.w - outerMm * 2);
       const usableH = Math.max(10, canvaPaperMm.h - outerMm * 2);
 
-      let cols = m.cols || 1;
+      let cols = 1;
+      let rows = 1;
+      let photoWMm = m.photoWMm;
+      let photoHMm = m.photoHMm;
+
       if (m.fUnit === 'AUTO') {
         const ag = getAutoGridForCount(perPage);
         cols = ag.cols;
-        const rows = ag.rows;
-        const availW = Math.max(10, usableW - Math.max(0, cols - 1) * gapMm);
-        const availH = Math.max(10, usableH - Math.max(0, rows - 1) * gapMm);
-        m.photoWMm = Math.max(4, availW / cols);
-        m.photoHMm = Math.max(4, availH / rows);
-        m.fw = +(m.photoWMm / 10).toFixed(1);
-        m.fh = +(m.photoHMm / 10).toFixed(1);
+        rows = ag.rows;
+        photoWMm = Math.max(4, (usableW - Math.max(0, cols - 1) * gapMm) / cols);
+        photoHMm = Math.max(4, (usableH - Math.max(0, rows - 1) * gapMm) / rows);
       } else {
-        cols = Math.max(1, Math.min(perPage, Math.floor((usableW + gapMm + 0.5) / (m.photoWMm + gapMm))));
+        cols = Math.max(1, Math.floor((usableW + gapMm) / (photoWMm + gapMm)));
+        rows = Math.max(1, Math.floor((usableH + gapMm) / (photoHMm + gapMm)));
       }
 
+      const isLandscapePhoto = photoWMm > photoHMm;
       const totalPages = Math.max(1, Math.ceil(canvaFrames.length / Math.max(1, perPage)));
 
       if (canvaFrames.length > 0) {
         for (let p = 0; p < totalPages; p++) {
           const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
           const countInPage = slice.length;
-          const usedCols = Math.min(cols, countInPage);
-          const usedRows = Math.ceil(countInPage / cols);
 
-          const groupW = usedCols * m.photoWMm + Math.max(0, usedCols - 1) * gapMm;
-          const groupH = usedRows * m.photoHMm + Math.max(0, usedRows - 1) * gapMm;
+          const usedCols = isLandscapePhoto
+            ? Math.min(cols, Math.ceil(countInPage / Math.max(1, rows)))
+            : Math.min(cols, countInPage);
+          const usedRows = isLandscapePhoto
+            ? Math.min(rows, countInPage)
+            : Math.ceil(countInPage / Math.max(1, cols));
 
-          // Use per-page override if set, otherwise global alignment
+          const groupW = usedCols * photoWMm + Math.max(0, usedCols - 1) * gapMm;
+          const groupH = usedRows * photoHMm + Math.max(0, usedRows - 1) * gapMm;
+
           const ov = window.canvaPageAlignOverrides[p] || {};
           const effH = ov.h || canvaAlignH;
           const effV = ov.v || canvaAlignV;
@@ -8174,11 +8064,19 @@
           baseY += canvaOffsetYMm;
 
           slice.forEach((f, idxInPage) => {
-            f.wMm = m.photoWMm;
-            f.hMm = m.photoHMm;
+            f.wMm = photoWMm;
+            f.hMm = photoHMm;
             f.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
-            const col = idxInPage % cols;
-            const row = Math.floor(idxInPage / cols);
+
+            // Landscape photos: top-to-bottom column-major (1, 2, 3, 4...)
+            // Portrait photos: left-to-right row-major (1, 2, 3, 4...)
+            const col = isLandscapePhoto
+              ? Math.floor(idxInPage / Math.max(1, usedRows))
+              : (idxInPage % Math.max(1, usedCols));
+            const row = isLandscapePhoto
+              ? (idxInPage % Math.max(1, usedRows))
+              : Math.floor(idxInPage / Math.max(1, usedCols));
+
             f.xMm = baseX + col * (f.wMm + gapMm);
             f.yMm = baseY + row * (f.hMm + gapMm);
           });
@@ -8190,13 +8088,81 @@
         pill.innerText = `ഒരു പേജിൽ പരമാവധി: ${physMax} | കാണിക്കുന്നത്: ${perPage}/പേജ് | ആകെ ഫോട്ടോകൾ: ${canvaFrames.length} | പേജുകൾ: ${totalPages}`;
       }
 
-      injectV80SelectedPageControls();
+      injectV81SelectedPageControls();
       refreshV80PageDropdown(totalPages);
       renderCanvaStudio();
     };
 
+    const _v81OrigRender = window.renderCanvaStudio;
+    window.renderCanvaStudio = function() {
+      if (typeof _v81OrigRender === 'function') _v81OrigRender();
+
+      const isMobile = window.innerWidth <= 900;
+      const vp = document.querySelector('.screen-viewport');
+      const availW = isMobile
+        ? Math.max(260, window.innerWidth - 28)
+        : Math.max(320, (vp ? vp.clientWidth : 640) - 36);
+      const availH = isMobile
+        ? Math.max(260, Math.round(window.innerHeight * 0.62))
+        : Math.max(340, window.innerHeight - 220);
+
+      const m = getCanvaUnitMetrics();
+      const perPage = getTargetPerPageCount(m);
+      const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+
+      let scale = availW / canvaPaperMm.w;
+      if ((window.canvaViewMode === 'single' || totalPages === 1) && canvaPaperMm.h * scale > availH) {
+        scale = availH / canvaPaperMm.h;
+      }
+
+      const dispW = Math.round(canvaPaperMm.w * scale);
+      const dispH = Math.round(canvaPaperMm.h * scale);
+
+      const applyScaleToPage = (pageEl, slice, pageOffset) => {
+        if (!pageEl) return;
+        pageEl.style.setProperty('width', dispW + 'px', 'important');
+        pageEl.style.setProperty('height', dispH + 'px', 'important');
+        pageEl.style.setProperty('min-height', dispH + 'px', 'important');
+
+        const useBorder = studioSwitches.cutBorderEnabled;
+        const padMm = useBorder ? m.gapMm / 2 : 0;
+
+        const slots = Array.from(pageEl.querySelectorAll('.canva-frame-slot'));
+        slots.forEach((el, idxInPage) => {
+          const f = slice[idxInPage];
+          if (!f) return;
+          el.style.left = ((f.xMm - padMm) * scale) + 'px';
+          el.style.top = ((f.yMm - padMm) * scale) + 'px';
+          el.style.width = ((f.wMm + padMm * 2) * scale) + 'px';
+          el.style.height = ((f.hMm + padMm * 2) * scale) + 'px';
+          const inner = el.querySelector('.canva-photo-inner');
+          if (inner) {
+            inner.style.width = (f.wMm * scale) + 'px';
+            inner.style.height = (f.hMm * scale) + 'px';
+          }
+        });
+      };
+
+      const stage = document.getElementById('canva-paper-canvas');
+      if (stage && stage.style.display !== 'none') {
+        const curIdx = (window.canvaCurrentPage || 1) - 1;
+        const offset = curIdx * perPage;
+        applyScaleToPage(stage, canvaFrames.slice(offset, offset + perPage), offset);
+      }
+
+      const stack = document.getElementById('canva-multi-pages-stack');
+      if (stack && stack.style.display !== 'none') {
+        const blocks = Array.from(stack.querySelectorAll('.canva-page-block'));
+        blocks.forEach((block, pIdx) => {
+          const pageEl = block.querySelector('.canva-paper-canvas') || block;
+          const offset = pIdx * perPage;
+          applyScaleToPage(pageEl, canvaFrames.slice(offset, offset + perPage), offset);
+        });
+      }
+    };
+
     window.addEventListener('DOMContentLoaded', () => {
-      injectV80SelectedPageControls();
+      injectV81SelectedPageControls();
       refreshV80PageDropdown(1);
     });
   })();
