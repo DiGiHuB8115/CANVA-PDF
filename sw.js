@@ -1,10 +1,11 @@
-const CACHE_NAME = 'digi-photo-pdf-editor-v8-0-fullpaper';
+const CACHE_NAME = 'digi-photo-pdf-editor-v8-8-3d-embedded';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './football-3d.png'
 ];
 
 self.addEventListener('install', (event) => {
