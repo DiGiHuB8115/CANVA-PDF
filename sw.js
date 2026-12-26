@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digi-photo-pdf-editor-v8-8-3d-embedded';
+const CACHE_NAME = 'digi-photo-pdf-editor-v8-9-touch-fullfit';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
