@@ -8616,5 +8616,257 @@
   }
 </style>
 
+
+<style id="v89-grid-fit-and-polish">
+  /* Ensure background grid lines always fill 100% of the active paper canvas on Desktop & Mobile */
+  .canva-paper-canvas .canva-grid-lines {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    box-sizing: border-box !important;
+    pointer-events: none !important;
+  }
+</style>
+
+<script id="v89-sync-grid-and-tab-fix">
+(function() {
+  const PAPER_STORAGE_KEY = 'digihub_custom_papers_v1';
+  const SYNC_URL_KEY = 'digihub_sync_endpoint_v1';
+
+  // 1. Load & save custom papers in localStorage
+  function loadPersistedPapers() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PAPER_STORAGE_KEY) || '{}');
+      if (typeof paperCatalog !== 'undefined' && saved && typeof saved === 'object') {
+        const sel = document.getElementById('size-mode');
+        Object.keys(saved).forEach((key) => {
+          const p = saved[key];
+          if (!p || !p.wMm || !p.hMm) return;
+          paperCatalog[key] = p;
+          if (sel && !Array.from(sel.options).some(o => o.value === key)) {
+            const opt = document.createElement('option');
+            opt.value = key;
+            opt.text = p.label;
+            sel.appendChild(opt);
+          }
+        });
+        if (typeof syncExportPaperOptions === 'function') syncExportPaperOptions();
+      }
+    } catch (e) {}
+  }
+
+  function savePersistedPapers() {
+    try {
+      if (typeof paperCatalog === 'undefined') return;
+      const customOnly = {};
+      Object.keys(paperCatalog).forEach((k) => {
+        if (!['a4', 'a3', 'a6', 'letter'].includes(k)) {
+          customOnly[k] = paperCatalog[k];
+        }
+      });
+      localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify(customOnly));
+    } catch (e) {}
+  }
+
+  const _origAddCustomPaper = window.addCustomPaper;
+  window.addCustomPaper = function() {
+    if (typeof _origAddCustomPaper === 'function') _origAddCustomPaper();
+    savePersistedPapers();
+    pushSyncBundle(false);
+  };
+
+  const _origSaveCanvaPreset = window.saveCanvaPreset;
+  window.saveCanvaPreset = function() {
+    if (typeof _origSaveCanvaPreset === 'function') _origSaveCanvaPreset();
+    pushSyncBundle(false);
+  };
+
+  function collectSyncBundle() {
+    let presets = {};
+    try { presets = JSON.parse(localStorage.getItem('digihub_canva_presets_v1') || '{}'); } catch (e) {}
+    let papers = {};
+    try { papers = JSON.parse(localStorage.getItem(PAPER_STORAGE_KEY) || '{}'); } catch (e) {}
+    return {
+      updatedAt: new Date().toISOString(),
+      papers,
+      presets,
+      canvaPaperMm: (typeof canvaPaperMm !== 'undefined') ? canvaPaperMm : null,
+      canvaAlignH: (typeof canvaAlignH !== 'undefined') ? canvaAlignH : 'left',
+      canvaAlignV: (typeof canvaAlignV !== 'undefined') ? canvaAlignV : 'top',
+      canvaPhotoFitMode: (typeof canvaPhotoFitMode !== 'undefined') ? canvaPhotoFitMode : 'cover'
+    };
+  }
+
+  function applySyncBundle(bundle) {
+    if (!bundle || typeof bundle !== 'object') return;
+    if (bundle.papers && typeof bundle.papers === 'object') {
+      const existing = JSON.parse(localStorage.getItem(PAPER_STORAGE_KEY) || '{}');
+      localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify({ ...existing, ...bundle.papers }));
+      loadPersistedPapers();
+    }
+    if (bundle.presets && typeof bundle.presets === 'object') {
+      const existingP = JSON.parse(localStorage.getItem('digihub_canva_presets_v1') || '{}');
+      localStorage.setItem('digihub_canva_presets_v1', JSON.stringify({ ...existingP, ...bundle.presets }));
+      if (typeof refreshCanvaPresetSelect === 'function') refreshCanvaPresetSelect();
+    }
+  }
+
+  async function pushSyncBundle(showAlert) {
+    const url = (localStorage.getItem(SYNC_URL_KEY) || '').trim();
+    if (!url) return;
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_digihub_studio_sync', payload: collectSyncBundle() })
+      });
+      if (showAlert) {
+        const st = document.getElementById('status-msg');
+        if (st) st.innerText = 'Cloud Sync Sent';
+      }
+    } catch (e) {}
+  }
+
+  async function pullSyncBundle(showAlert) {
+    const url = (localStorage.getItem(SYNC_URL_KEY) || '').trim();
+    if (!url) return;
+    try {
+      const sep = url.includes('?') ? '&' : '?';
+      const res = await fetch(url + sep + 'action=load_digihub_studio_sync&t=' + Date.now());
+      if (!res.ok) return;
+      const data = await res.json();
+      const bundle = data && (data.payload || data);
+      if (bundle) {
+        applySyncBundle(bundle);
+        if (showAlert) {
+          const st = document.getElementById('status-msg');
+          if (st) st.innerText = 'Cloud Sync Loaded';
+        }
+      }
+    } catch (e) {}
+  }
+
+  window.digiHubSync = {
+    push: pushSyncBundle,
+    pull: pullSyncBundle,
+    setUrl: (u) => localStorage.setItem(SYNC_URL_KEY, (u || '').trim())
+  };
+
+  // 2. Keep tab headers/workspaces distinct without modifying visual UI
+  const _origSelectTabV89 = window.selectTab;
+  window.selectTab = function(tabKey, btnEl) {
+    if (typeof _origSelectTabV89 === 'function') _origSelectTabV89(tabKey, btnEl);
+    const hdr = document.getElementById('sheet-paper-name');
+    if (hdr) {
+      if (tabKey === 'ocr') hdr.innerText = 'OCR Workspace — Text & Word Tap';
+      else if (tabKey === 'idcard') hdr.innerText = 'ID Card Workspace — Front & Back';
+      else if (tabKey === 'special') hdr.innerText = 'Special Work — Document / Photo / Sign';
+      else if (tabKey === 'canva') hdr.innerText = 'Canva Studio — Multi-Size Sheet';
+      else if (tabKey === 'convert') hdr.innerText = 'PDF Compressor & Converter';
+      else if (tabKey === 'security') hdr.innerText = 'Sign & Watermark';
+      else hdr.innerText = 'Scan & Page Organizer';
+    }
+  };
+
+  // 3. Fix background grid lines to always match the EXACT rendered page size on desktop & mobile
+  function syncGridLayersToPaper() {
+    if (typeof getCanvaUnitMetrics !== 'function' || typeof canvaPaperMm === 'undefined') return;
+    const m = getCanvaUnitMetrics();
+    const showGrid = (typeof studioSwitches !== 'undefined') && studioSwitches.gridLineEnabled && m.gridVal > 0;
+    const canvases = document.querySelectorAll('#stage-canva .canva-paper-canvas');
+    canvases.forEach((canvasEl) => {
+      const w = canvasEl.clientWidth || parseFloat(canvasEl.style.width) || 0;
+      const h = canvasEl.clientHeight || parseFloat(canvasEl.style.height) || 0;
+      let gl = canvasEl.querySelector('.canva-grid-lines');
+      if (!gl) {
+        gl = document.createElement('div');
+        gl.className = 'canva-grid-lines';
+        canvasEl.insertBefore(gl, canvasEl.firstChild);
+      }
+      if (!showGrid || w <= 0 || h <= 0) {
+        gl.style.display = 'none';
+        return;
+      }
+      const scale = w / Math.max(1, canvaPaperMm.w);
+      const stepPx = Math.max(8, Math.round(m.gapMm * scale));
+      gl.style.display = 'block';
+      gl.style.width = '100%';
+      gl.style.height = '100%';
+      gl.style.backgroundImage =
+        'linear-gradient(to right, rgba(2, 132, 199, 0.28) 1px, transparent 1px), ' +
+        'linear-gradient(to bottom, rgba(2, 132, 199, 0.28) 1px, transparent 1px)';
+      gl.style.backgroundSize = stepPx + 'px ' + stepPx + 'px';
+      gl.style.backgroundPosition = '0 0';
+    });
+  }
+
+  // 4. Photo Fit / Unfit / Free Move & Custom Size controls
+  window.canvaFrameMode = window.canvaFrameMode || 'fit';
+  window.setCanvaFrameMode = function(mode) {
+    window.canvaFrameMode = mode;
+    if (typeof canvaPhotoFitMode !== 'undefined') {
+      canvaPhotoFitMode = (mode === 'fit') ? 'contain' : 'cover';
+    }
+    if (typeof renderCanvaStudio === 'function') renderCanvaStudio();
+  };
+
+  window.nudgeSelectedCanvaPhoto = function(dxMm, dyMm) {
+    if (typeof canvaFrames === 'undefined' || !canvaFrames.length) return;
+    if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
+    const f = canvaFrames.find(x => x.id === selectedCanvaFrameId) || canvaFrames[0];
+    if (!f) return;
+    f.panXMm = (f.panXMm || 0) + dxMm;
+    f.panYMm = (f.panYMm || 0) + dyMm;
+    if (typeof renderCanvaStudio === 'function') renderCanvaStudio();
+  };
+
+  window.setSelectedCanvaPhotoSize = function(wMm, hMm) {
+    if (typeof canvaFrames === 'undefined' || !canvaFrames.length) return;
+    if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
+    const f = canvaFrames.find(x => x.id === selectedCanvaFrameId) || canvaFrames[0];
+    if (!f) return;
+    if (wMm > 0) f.wMm = wMm;
+    if (hMm > 0) f.hMm = hMm;
+    if (typeof renderCanvaStudio === 'function') renderCanvaStudio();
+  };
+
+  const _origRenderCanvaV89 = window.renderCanvaStudio;
+  window.renderCanvaStudio = function() {
+    if (typeof _origRenderCanvaV89 === 'function') _origRenderCanvaV89();
+    syncGridLayersToPaper();
+    const slots = document.querySelectorAll('#stage-canva .canva-frame-slot');
+    slots.forEach((slot) => {
+      const gIdx = parseInt(slot.dataset.globalIdx || '-1', 10);
+      const f = (gIdx >= 0 && canvaFrames[gIdx]) ? canvaFrames[gIdx] : null;
+      const img = slot.querySelector('.canva-photo-inner img');
+      if (!img || !f) return;
+      if (window.canvaFrameMode === 'fit') {
+        img.style.objectFit = 'contain';
+        img.style.transform = 'translate(' + (f.panXMm || 0) + 'px, ' + (f.panYMm || 0) + 'px)';
+      } else if (window.canvaFrameMode === 'unfit') {
+        img.style.objectFit = 'cover';
+        img.style.transform = 'translate(' + (f.panXMm || 0) + 'px, ' + (f.panYMm || 0) + 'px)';
+      } else {
+        slot.style.overflow = 'visible';
+        img.style.objectFit = 'contain';
+        img.style.transform = 'translate(' + ((f.panXMm || 0) * 2) + 'px, ' + ((f.panYMm || 0) * 2) + 'px)';
+      }
+    });
+  };
+
+  window.addEventListener('resize', () => {
+    syncGridLayersToPaper();
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    loadPersistedPapers();
+    pullSyncBundle(false);
+    setTimeout(syncGridLayersToPaper, 150);
+  });
+})();
+</script>
+
 </body>
 </html>
