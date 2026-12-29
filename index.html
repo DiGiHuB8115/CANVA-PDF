@@ -1647,6 +1647,13 @@
       gap: 6px;
     }
   </style>
+
+<style id="canva-photo-manipulation-fix">
+  .canva-photo-inner { position:relative !important; overflow:hidden !important; touch-action:none !important; user-select:none !important; }
+  .canva-photo-inner img { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; max-width:none !important; pointer-events:none !important; will-change:transform; }
+  .canva-frame-slot { touch-action:none !important; }
+</style>
+
 </head>
 <body class="mobile-launcher-only">
 
@@ -3227,17 +3234,24 @@
         }
 
         if (f.img) {
-          const imgRatio = f.img.width / f.img.height;
-          const frameRatio = dw / dh;
-          let sx = 0, sy = 0, sw = f.img.width, sh = f.img.height;
-          if (imgRatio > frameRatio) {
-            sw = f.img.height * frameRatio;
-            sx = (f.img.width - sw) / 2;
-          } else {
-            sh = f.img.width / frameRatio;
-            sy = (f.img.height - sh) / 2;
-          }
-          ctx.drawImage(f.img, sx, sy, sw, sh, dx, dy, dw, dh);
+          // Draw the full source image using the same per-frame fit/zoom/pan as the editor.
+          const mode = f.fitMode || canvaPhotoFitMode || 'cover';
+          const ratio = (mode === 'contain')
+            ? Math.min(dw / f.img.width, dh / f.img.height)
+            : Math.max(dw / f.img.width, dh / f.img.height);
+          const baseW = f.img.width * ratio;
+          const baseH = f.img.height * ratio;
+          const zoom = Math.max(0.1, Math.min(8, Number(f.zoom) || 1));
+          const panX = (Number(f.panXMm) || 0) * pxPerMm;
+          const panY = (Number(f.panYMm) || 0) * pxPerMm;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(dx, dy, dw, dh);
+          ctx.clip();
+          ctx.translate(dx + dw / 2 + panX, dy + dh / 2 + panY);
+          ctx.scale(zoom, zoom);
+          ctx.drawImage(f.img, -baseW / 2, -baseH / 2, baseW, baseH);
+          ctx.restore();
         }
 
         if (useBorder && padMm > 0) {
@@ -9292,76 +9306,102 @@
   }
 
   function applyPerFrameFitAndPan() {
-    document.querySelectorAll('#stage-canva .canva-frame-slot').forEach(slot => {
+    document.querySelectorAll('.canva-frame-slot[data-global-idx]').forEach(slot => {
       const gIdx = parseInt(slot.dataset.globalIdx, 10);
       const f = (!isNaN(gIdx) && canvaFrames[gIdx]) ? canvaFrames[gIdx] : null;
       if (!f) return;
       ensureFrameProps(f);
-      const img = slot.querySelector('.canva-photo-inner img');
+      const inner = slot.querySelector('.canva-photo-inner');
+      const img = inner && inner.querySelector('img');
+      if (!inner) return;
       if (img) {
-        const mode = f.fitMode || canvaPhotoFitMode || 'cover';
-        img.style.objectFit = (mode === 'contain') ? 'contain' : 'cover';
-        img.style.objectPosition = `${f.posX || 'center'} ${f.posY || 'center'}`;
-        const tx = (f.panXMm || 0) * 2;
-        const ty = (f.panYMm || 0) * 2;
-        img.style.transform = `translate(${tx}px, ${ty}px) scale(${f.zoom || 1})`;
-        img.style.transformOrigin = `${f.posX || 'center'} ${f.posY || 'center'}`;
+        img.style.objectFit = (f.fitMode === 'contain') ? 'contain' : 'cover';
+        img.style.objectPosition = 'center center';
+        img.style.transformOrigin = 'center center';
+        img.style.transform = `translate(${(f.panXMm || 0) * (parseFloat(inner.style.width) / Math.max(1, f.wMm))}px, ${(f.panYMm || 0) * (parseFloat(inner.style.height) / Math.max(1, f.hMm))}px) scale(${f.zoom || 1})`;
       }
+      if (inner.dataset.photoGestureBound === '1') return;
+      inner.dataset.photoGestureBound = '1';
+      const pointers = new Map();
+      let startX = 0, startY = 0, startPanX = 0, startPanY = 0;
+      let pinchStartDistance = 0, pinchStartZoom = 1;
+      const selectFrame = () => {
+        selectedCanvaFrameId = f.id;
+        if (window.v93SyncAlignUI) window.v93SyncAlignUI();
+      };
+      const refresh = () => {
+        if (!img) return;
+        const sx = parseFloat(inner.style.width) / Math.max(1, f.wMm);
+        const sy = parseFloat(inner.style.height) / Math.max(1, f.hMm);
+        img.style.transform = `translate(${(f.panXMm || 0) * sx}px, ${(f.panYMm || 0) * sy}px) scale(${f.zoom || 1})`;
+      };
+      inner.addEventListener('pointerdown', e => {
+        if (!f.img) { selectFrame(); return; }
+        e.preventDefault(); e.stopPropagation();
+        selectFrame();
+        inner.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+        if (pointers.size === 1) {
+          startX=e.clientX; startY=e.clientY;
+          startPanX=Number(f.panXMm)||0; startPanY=Number(f.panYMm)||0;
+        } else if (pointers.size === 2) {
+          const pts=Array.from(pointers.values());
+          pinchStartDistance=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y)||1;
+          pinchStartZoom=Number(f.zoom)||1;
+        }
+      });
+      inner.addEventListener('pointermove', e => {
+        if (!pointers.has(e.pointerId)) return;
+        e.preventDefault();
+        pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+        const sx = parseFloat(inner.style.width) / Math.max(1, f.wMm);
+        const sy = parseFloat(inner.style.height) / Math.max(1, f.hMm);
+        if (pointers.size >= 2) {
+          const pts=Array.from(pointers.values());
+          const dist=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y)||pinchStartDistance;
+          f.zoom=Math.max(0.25, Math.min(6, pinchStartZoom*(dist/pinchStartDistance)));
+        } else {
+          f.panXMm=startPanX+(e.clientX-startX)/Math.max(0.01,sx);
+          f.panYMm=startPanY+(e.clientY-startY)/Math.max(0.01,sy);
+        }
+        refresh();
+      });
+      const endPointer = e => { pointers.delete(e.pointerId); };
+      inner.addEventListener('pointerup', endPointer);
+      inner.addEventListener('pointercancel', endPointer);
+      inner.addEventListener('lostpointercapture', endPointer);
+      inner.addEventListener('wheel', e => {
+        if (!f.img) return;
+        e.preventDefault(); e.stopPropagation(); selectFrame();
+        f.zoom=Math.max(0.25, Math.min(6, (Number(f.zoom)||1)*Math.exp(-e.deltaY*0.0015)));
+        refresh();
+      }, {passive:false});
+      inner.addEventListener('dblclick', e => {
+        e.preventDefault(); selectFrame();
+        f.zoom=1; f.panXMm=0; f.panYMm=0; refresh();
+      });
+    });
+  }
 
-      if (slot.dataset.v93TouchBound !== '1') {
-        slot.dataset.v93TouchBound = '1';
-        let startDist = 0, startZoom = 1, pinching = false;
-        let tStartX = 0, tStartY = 0, origPanX = 0, origPanY = 0, touching = false;
-
-        slot.addEventListener('touchstart', (e) => {
-          selectedCanvaFrameId = f.id;
-          window.v93SyncAlignUI();
-          if (e.touches.length === 2) {
-            pinching = true;
-            touching = false;
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            startDist = Math.hypot(dx, dy) || 1;
-            startZoom = f.zoom || 1;
-            if (f.img && f.img.src) showGhostOverlay(f.img.src);
-          } else if (e.touches.length === 1) {
-            touching = true;
-            tStartX = e.touches[0].clientX;
-            tStartY = e.touches[0].clientY;
-            origPanX = f.panXMm || 0;
-            origPanY = f.panYMm || 0;
-          }
-        }, { passive: true });
-
-        slot.addEventListener('touchmove', (e) => {
-          if (pinching && e.touches.length === 2) {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            const dist = Math.hypot(dx, dy) || startDist;
-            f.zoom = Math.max(0.4, Math.min(3.5, Math.round((startZoom * (dist / startDist)) * 100) / 100));
-            const im = slot.querySelector('.canva-photo-inner img');
-            if (im) im.style.transform = `translate(${(f.panXMm || 0) * 2}px, ${(f.panYMm || 0) * 2}px) scale(${f.zoom})`;
-          } else if (touching && e.touches.length === 1) {
-            const dx = (e.touches[0].clientX - tStartX) / 2;
-            const dy = (e.touches[0].clientY - tStartY) / 2;
-            f.panXMm = Math.round((origPanX + dx) * 10) / 10;
-            f.panYMm = Math.round((origPanY + dy) * 10) / 10;
-            const im = slot.querySelector('.canva-photo-inner img');
-            if (im) im.style.transform = `translate(${f.panXMm * 2}px, ${f.panYMm * 2}px) scale(${f.zoom || 1})`;
-          }
-        }, { passive: true });
-
-        slot.addEventListener('touchend', () => {
-          touching = false;
-          pinching = false;
-          hideGhostOverlay();
-        });
-
-        slot.addEventListener('dragstart', () => {
-          if (f.img && f.img.src) showGhostOverlay(f.img.src);
-        });
-        slot.addEventListener('dragend', hideGhostOverlay);
-      }
+  // Desktop keyboard: arrows move the selected photo; +/- zoom; 0 resets.
+  if (!window.__canvaPhotoKeyboardFix) {
+    window.__canvaPhotoKeyboardFix = true;
+    window.addEventListener('keydown', e => {
+      const active = document.activeElement;
+      if (active && /INPUT|TEXTAREA|SELECT/.test(active.tagName)) return;
+      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','0'].includes(e.key)) return;
+      const f = canvaFrames.find(x => x.id === selectedCanvaFrameId);
+      if (!f || !f.img) return;
+      const step = e.shiftKey ? 2 : 0.5;
+      if (e.key === 'ArrowLeft') f.panXMm -= step;
+      else if (e.key === 'ArrowRight') f.panXMm += step;
+      else if (e.key === 'ArrowUp') f.panYMm -= step;
+      else if (e.key === 'ArrowDown') f.panYMm += step;
+      else if (e.key === '+' || e.key === '=') f.zoom = Math.min(6,(f.zoom||1)*1.1);
+      else if (e.key === '-') f.zoom = Math.max(0.25,(f.zoom||1)/1.1);
+      else if (e.key === '0') { f.zoom=1; f.panXMm=0; f.panYMm=0; }
+      e.preventDefault();
+      applyPerFrameFitAndPan();
     });
   }
 
