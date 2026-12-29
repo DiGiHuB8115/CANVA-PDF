@@ -8871,25 +8871,20 @@
 })();
 </script>
 
-
 <!-- ========================================================================= -->
-<!-- v9.2 PATCH:                                                               -->
-<!-- 1) Manual Page # / Range (e.g. 1, 1-3, 1,3) & Photo # / Range input       -->
-<!--    (No bloated fixed dropdown lists!)                                     -->
-<!-- 2) Scope: Selected Photo | This Page | Type Range | All Pages             -->
-<!-- 3) Per-Photo Edge Alignment (Left/Center/Right, Top/Middle/Bottom)        -->
-<!--    + One-Click '📖 Book Spread (1→Right, 2→Left)' for A5-on-A4 printing!  -->
-<!-- 4) Full-Frame Mouse Drag, Mobile Touch Drag & Keyboard Arrow Key Nudge    -->
-<!-- 5) Full-Page Grid Lines (100% width x 100% height, no clipping)           -->
+<!-- v9.3 PATCH:                                                               -->
+<!-- 1) Clean White Scope/Align Buttons (active only gets clear highlight)      -->
+<!--    No "Selected" label; manual Page # / Range & Photo # / Range input     -->
+<!-- 2) Per-Photo Edge Snap (Left/Center/Right, Top/Middle/Bottom) +           -->
+<!--    Book Spread (1->RIGHT, 2->LEFT)                                        -->
+<!-- 3) Ghost Full-Size Overlay while holding/dragging photo + Mobile Pinch Zoom -->
+<!--    + Desktop Ctrl/Cmd + (+/-/0) & Wheel Zoom + Keyboard Arrow Nudge       -->
+<!-- 4) Paper Sheet Preset / Custom / W-H / Unit updates + Full-Page Grid Lines -->
 <!-- ========================================================================= -->
-<style id="v92-canva-controls-styles">
+<style id="v93-canva-controls-styles">
   .canva-grid-lines {
     position: absolute !important;
     inset: 0 !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
     width: 100% !important;
     height: 100% !important;
     pointer-events: none !important;
@@ -8901,59 +8896,94 @@
     touch-action: none !important;
   }
   .canva-frame-slot.active-target {
-    outline: 2.5px solid #10b981 !important;
+    outline: 2.5px solid #0284c7 !important;
     outline-offset: -1px !important;
     z-index: 25 !important;
   }
-  .v92-photo-ctrl-box {
-    border: 1.5px solid rgba(16, 185, 129, 0.55) !important;
-    background: rgba(16, 185, 129, 0.08) !important;
+  .v93-photo-ctrl-box {
+    border: 1.5px solid rgba(14, 165, 233, 0.45) !important;
+    background: rgba(148, 163, 184, 0.08) !important;
     border-radius: 14px;
     padding: 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  .v92-scope-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
-  }
-  .v92-action-row {
+  .v93-scope-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
   }
-  .v92-nudge-pad {
+  .v93-action-row {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .v93-nudge-pad {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
     gap: 5px;
   }
-  .v92-scope-btn.active {
+  .v93-white-btn {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #cbd5e1 !important;
+    font-weight: 800 !important;
+  }
+  .v93-white-btn.is-active {
     background: #0284c7 !important;
     color: #ffffff !important;
     border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45) !important;
   }
-  .v92-align-btn.active {
+  .v93-white-btn.is-active-green {
     background: #10b981 !important;
     color: #ffffff !important;
     border-color: #34d399 !important;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.45) !important;
   }
-  .v92-range-inputs {
+  .v93-range-inputs {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
-  .v92-range-inputs input {
+  .v93-range-inputs input {
     min-height: 36px !important;
     padding: 6px 10px !important;
     font-size: 0.8rem !important;
   }
+  .v93-ghost-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.62);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 280;
+    pointer-events: none;
+  }
+  .v93-ghost-overlay.show {
+    display: flex;
+  }
+  .v93-ghost-overlay img {
+    max-width: 82vw;
+    max-height: 78vh;
+    border-radius: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+    opacity: 0.72;
+    object-fit: contain;
+  }
 </style>
 
-<script id="v92-canva-controls-patch">
+<div class="v93-ghost-overlay" id="v93-ghost-overlay">
+  <img id="v93-ghost-img" alt="Full Photo Preview" />
+</div>
+
+<script id="v93-canva-controls-patch">
 (function() {
-  let v92Scope = 'single'; // 'single' | 'page' | 'range' | 'all'
+  let v93Scope = 'page'; // 'page' | 'range' | 'all'
 
   function ensureFrameProps(f) {
     if (!f) return;
@@ -8961,16 +8991,14 @@
     if (typeof f.panXMm === 'undefined') f.panXMm = 0;
     if (typeof f.panYMm === 'undefined') f.panYMm = 0;
     if (typeof f.zoom === 'undefined') f.zoom = 1;
-    if (typeof f.posX === 'undefined') f.posX = 'center'; // 'left' | 'center' | 'right'
-    if (typeof f.posY === 'undefined') f.posY = 'center'; // 'top' | 'center' | 'bottom'
+    if (typeof f.posX === 'undefined') f.posX = 'center';
+    if (typeof f.posY === 'undefined') f.posY = 'center';
   }
 
-  // Parse manual range string like "1", "2,4", "1-18", "1-3, 5, 7-9" into 0-based indices
   function parseManualRange(str, maxLen) {
     const out = new Set();
     if (!str || !str.trim()) return [];
-    const parts = str.split(',');
-    for (let raw of parts) {
+    for (let raw of str.split(',')) {
       raw = raw.trim();
       if (!raw) continue;
       if (raw.includes('-')) {
@@ -8996,22 +9024,13 @@
     const perPage = (typeof getTargetPerPageCount === 'function') ? getTargetPerPageCount(m) : Math.max(1, m.maxFit || 1);
     const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
 
-    if (v92Scope === 'all') {
+    if (v93Scope === 'all') {
       return canvaFrames.map((_, i) => i);
     }
-    if (v92Scope === 'page') {
-      const curPage = Math.max(1, window.canvaCurrentPage || 1);
-      const start = (curPage - 1) * perPage;
-      const end = Math.min(canvaFrames.length, start + perPage);
-      const idxs = [];
-      for (let i = start; i < end; i++) idxs.push(i);
-      return idxs;
-    }
-    if (v92Scope === 'range') {
-      const photoStr = (document.getElementById('v92-photo-range')?.value || '').trim();
-      const pageStr = (document.getElementById('v92-page-range')?.value || '').trim();
+    if (v93Scope === 'range') {
+      const photoStr = (document.getElementById('v93-photo-range')?.value || '').trim();
+      const pageStr = (document.getElementById('v93-page-range')?.value || '').trim();
       const result = new Set();
-
       if (photoStr) {
         parseManualRange(photoStr, canvaFrames.length).forEach(i => result.add(i));
       }
@@ -9023,66 +9042,69 @@
         });
       }
       if (result.size > 0) return Array.from(result).sort((a, b) => a - b);
-      // Fallback to selected photo if range fields are empty
     }
-    // single (selected photo)
-    const found = canvaFrames.findIndex(f => f.id === selectedCanvaFrameId);
-    return found >= 0 ? [found] : [0];
+    // Default 'page' (current/active page)
+    const curPage = Math.max(1, window.canvaCurrentPage || 1);
+    const start = (curPage - 1) * perPage;
+    const end = Math.min(canvaFrames.length, start + perPage);
+    const idxs = [];
+    for (let i = start; i < end; i++) idxs.push(i);
+    return idxs;
   }
 
-  function injectV92Controls() {
+  function injectV93Controls() {
     const toolsCanva = document.getElementById('tools-canva');
-    if (!toolsCanva || document.getElementById('v92-photo-ctrl-box')) return;
+    if (!toolsCanva || document.getElementById('v93-photo-ctrl-box')) return;
 
     const box = document.createElement('div');
-    box.id = 'v92-photo-ctrl-box';
-    box.className = 'custom-paper-box v92-photo-ctrl-box';
+    box.id = 'v93-photo-ctrl-box';
+    box.className = 'custom-paper-box v93-photo-ctrl-box';
     box.innerHTML = `
-      <div style="font-size:0.76rem; font-weight:900; color:#10b981;">2B. PHOTO FIT / ALIGN &amp; MANUAL RANGE</div>
-      <div class="v92-scope-row">
-        <button type="button" class="mini-btn v92-scope-btn active" id="v92-sc-single" onclick="window.v92SetScope('single')">Selected</button>
-        <button type="button" class="mini-btn v92-scope-btn" id="v92-sc-page" onclick="window.v92SetScope('page')">This Page</button>
-        <button type="button" class="mini-btn v92-scope-btn" id="v92-sc-range" onclick="window.v92SetScope('range')">Type #</button>
-        <button type="button" class="mini-btn v92-scope-btn" id="v92-sc-all" onclick="window.v92SetScope('all')">All Pages</button>
+      <div style="font-size:0.76rem; font-weight:900; color:#38bdf8;">2B. PHOTO FIT / ALIGN &amp; MANUAL PAGE/PHOTO #</div>
+      <div class="v93-scope-row">
+        <button type="button" class="mini-btn v93-white-btn is-active" id="v93-sc-page" onclick="window.v93SetScope('page')">Active Page</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-sc-range" onclick="window.v93SetScope('range')">Type #</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-sc-all" onclick="window.v93SetScope('all')">All Pages</button>
       </div>
 
-      <div class="v92-range-inputs" id="v92-range-box" style="display:none;">
+      <div class="v93-range-inputs" id="v93-range-box" style="display:none;">
         <div class="field-box">
           <label>Page # (e.g. 1, 1-3)</label>
-          <input type="text" id="v92-page-range" placeholder="1 or 1-3" />
+          <input type="text" id="v93-page-range" placeholder="1 or 1-3" />
         </div>
         <div class="field-box">
           <label>Photo # (e.g. 1, 1-18)</label>
-          <input type="text" id="v92-photo-range" placeholder="1 or 1-18" />
+          <input type="text" id="v93-photo-range" placeholder="1 or 1-18" />
         </div>
       </div>
 
-      <div class="v92-action-row">
-        <button type="button" class="mini-btn" style="background:#0ea5e9; color:#fff; border-color:#0284c7;" onclick="window.v92ApplyFit('contain')">FIT (Full)</button>
-        <button type="button" class="mini-btn" style="background:#f59e0b; color:#0f172a; border-color:#d97706;" onclick="window.v92ApplyFit('cover')">UNFIT (Fill)</button>
-        <button type="button" class="mini-btn" style="color:#ef4444;" onclick="window.v92ResetPhoto()">↺ RESET</button>
+      <div class="v93-action-row">
+        <button type="button" class="mini-btn v93-white-btn" id="v93-fit-contain" onclick="window.v93ApplyFit('contain')">FIT (Full)</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-fit-cover" onclick="window.v93ApplyFit('cover')">UNFIT (Fill)</button>
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93ResetPhoto()">↺ RESET</button>
       </div>
 
-      <div style="font-size:0.68rem; font-weight:800; color:var(--text-muted); margin-top:2px;">PHOTO SIDE ALIGN (SNAP INSIDE FRAME):</div>
-      <div class="v92-action-row">
-        <button type="button" class="mini-btn v92-align-btn" id="v92-ax-left" onclick="window.v92SetPhotoAlign('x','left')">⬅ LEFT</button>
-        <button type="button" class="mini-btn v92-align-btn" id="v92-ax-center" onclick="window.v92SetPhotoAlign('x','center')">↔ CENTER</button>
-        <button type="button" class="mini-btn v92-align-btn" id="v92-ax-right" onclick="window.v92SetPhotoAlign('x','right')">RIGHT ➡</button>
+      <div style="font-size:0.68rem; font-weight:800; color:var(--text-muted); margin-top:2px;">PHOTO SIDE ALIGN:</div>
+      <div class="v93-action-row">
+        <button type="button" class="mini-btn v93-white-btn" id="v93-ax-left" onclick="window.v93SetPhotoAlign('x','left')">⬅ LEFT</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-ax-center" onclick="window.v93SetPhotoAlign('x','center')">↔ CENTER</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-ax-right" onclick="window.v93SetPhotoAlign('x','right')">RIGHT ➡</button>
       </div>
-      <div class="v92-action-row">
-        <button type="button" class="mini-btn v92-align-btn" id="v92-ay-top" onclick="window.v92SetPhotoAlign('y','top')">⬆ TOP</button>
-        <button type="button" class="mini-btn v92-align-btn" id="v92-ay-center" onclick="window.v92SetPhotoAlign('y','center')">↕ MIDDLE</button>
-        <button type="button" class="mini-btn v92-align-btn" id="v92-ay-bottom" onclick="window.v92SetPhotoAlign('y','bottom')">BOTTOM ⬇</button>
+      <div class="v93-action-row">
+        <button type="button" class="mini-btn v93-white-btn" id="v93-ay-top" onclick="window.v93SetPhotoAlign('y','top')">⬆ TOP</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-ay-center" onclick="window.v93SetPhotoAlign('y','center')">↕ MIDDLE</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-ay-bottom" onclick="window.v93SetPhotoAlign('y','bottom')">BOTTOM ⬇</button>
       </div>
-      <button type="button" class="action-btn btn-glow-purple" style="min-height:38px; padding:6px 10px; font-size:0.76rem;" onclick="window.v92ApplyBookSpread()" title="Odd photos align RIGHT, Even photos align LEFT so two half-page photos meet in the center">📖 BOOK SPREAD (1→RIGHT, 2→LEFT)</button>
+      <button type="button" class="mini-btn v93-white-btn" style="width:100%; padding:8px;" onclick="window.v93ApplyBookSpread()">📖 BOOK SPREAD (1→RIGHT, 2→LEFT)</button>
 
-      <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted);">Free Move (Mouse / Mobile Touch / Keyboard Arrows):</div>
-      <div class="v92-nudge-pad">
-        <button type="button" class="mini-btn" onclick="window.v92NudgePhoto(-2, 0)" title="Left (ArrowLeft)">◄</button>
-        <button type="button" class="mini-btn" onclick="window.v92NudgePhoto(0, -2)" title="Up (ArrowUp)">▲</button>
-        <button type="button" class="mini-btn" onclick="window.v92NudgePhoto(0, 2)" title="Down (ArrowDown)">▼</button>
-        <button type="button" class="mini-btn" onclick="window.v92NudgePhoto(2, 0)" title="Right (ArrowRight)">►</button>
-        <button type="button" class="mini-btn" style="color:#ef4444;" onclick="window.v92ResetPhotoPos()" title="Center Photo">0,0</button>
+      <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted);">Move &amp; Zoom (Touch Pinch / Ctrl + / - / 0 / Arrows):</div>
+      <div class="v93-nudge-pad">
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93NudgePhoto(-2, 0)" title="Left">◄</button>
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93NudgePhoto(0, -2)" title="Up">▲</button>
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93NudgePhoto(0, 2)" title="Down">▼</button>
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93NudgePhoto(2, 0)" title="Right">►</button>
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93ZoomPhoto(0.15)" title="Zoom In (Ctrl +)">+</button>
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93ZoomPhoto(-0.15)" title="Zoom Out (Ctrl -)">-</button>
       </div>
     `;
 
@@ -9094,31 +9116,35 @@
     }
   }
 
-  window.v92SetScope = function(sc) {
-    v92Scope = sc;
-    ['single', 'page', 'range', 'all'].forEach(k => {
-      const b = document.getElementById('v92-sc-' + k);
-      if (b) b.classList.toggle('active', k === sc);
+  window.v93SetScope = function(sc) {
+    v93Scope = sc;
+    ['page', 'range', 'all'].forEach(k => {
+      const b = document.getElementById('v93-sc-' + k);
+      if (b) b.classList.toggle('is-active', k === sc);
     });
-    const rBox = document.getElementById('v92-range-box');
+    const rBox = document.getElementById('v93-range-box');
     if (rBox) rBox.style.display = (sc === 'range') ? 'grid' : 'none';
   };
 
-  window.v92SyncAlignUI = function() {
+  window.v93SyncAlignUI = function() {
     const found = canvaFrames.find(f => f.id === selectedCanvaFrameId) || canvaFrames[0];
     if (!found) return;
     ensureFrameProps(found);
     ['left', 'center', 'right'].forEach(k => {
-      const b = document.getElementById('v92-ax-' + k);
-      if (b) b.classList.toggle('active', found.posX === k);
+      const b = document.getElementById('v93-ax-' + k);
+      if (b) b.classList.toggle('is-active-green', found.posX === k);
     });
     ['top', 'center', 'bottom'].forEach(k => {
-      const b = document.getElementById('v92-ay-' + k);
-      if (b) b.classList.toggle('active', found.posY === k);
+      const b = document.getElementById('v93-ay-' + k);
+      if (b) b.classList.toggle('is-active-green', found.posY === k);
     });
+    const fc = document.getElementById('v93-fit-contain');
+    const fv = document.getElementById('v93-fit-cover');
+    if (fc) fc.classList.toggle('is-active', found.fitMode === 'contain');
+    if (fv) fv.classList.toggle('is-active', found.fitMode !== 'contain');
   };
 
-  window.v92ApplyFit = function(mode) {
+  window.v93ApplyFit = function(mode) {
     if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
     const idxs = getTargetIndices();
     idxs.forEach(i => {
@@ -9127,44 +9153,33 @@
       ensureFrameProps(f);
       f.fitMode = mode;
     });
-    if (v92Scope === 'all') {
+    if (v93Scope === 'all') {
       canvaPhotoFitMode = mode;
       const gSel = document.getElementById('canva-photo-fit-mode');
       if (gSel) gSel.value = mode;
     }
+    window.v93SyncAlignUI();
     renderCanvaStudio();
-    const s = document.getElementById('status-msg');
-    if (s) s.innerText = `${mode === 'contain' ? 'FIT (Full Ratio)' : 'UNFIT (Fill Frame)'} applied to ${idxs.length} photo(s)`;
   };
 
-  window.v92SetPhotoAlign = function(axis, val) {
+  window.v93SetPhotoAlign = function(axis, val) {
     if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
     const idxs = getTargetIndices();
     idxs.forEach(i => {
       const f = canvaFrames[i];
       if (!f) return;
       ensureFrameProps(f);
-      if (axis === 'x') f.posX = val;
-      if (axis === 'y') f.posY = val;
-      // Reset pan on that axis so snapping to the edge is exact
-      if (axis === 'x') f.panXMm = 0;
-      if (axis === 'y') f.panYMm = 0;
+      if (axis === 'x') { f.posX = val; f.panXMm = 0; }
+      if (axis === 'y') { f.posY = val; f.panYMm = 0; }
     });
-    window.v92SyncAlignUI();
+    window.v93SyncAlignUI();
     renderCanvaStudio();
-    const s = document.getElementById('status-msg');
-    if (s) s.innerText = `Aligned ${idxs.length} photo(s) to ${val.toUpperCase()}`;
   };
 
-  // Book Spread: 1st/odd photo snaps RIGHT, 2nd/even photo snaps LEFT (perfect for A5-on-A4!)
-  window.v92ApplyBookSpread = function() {
+  window.v93ApplyBookSpread = function() {
     if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
     const idxs = getTargetIndices();
-    // If only 1 photo is selected, apply to current page so user gets the pair automatically
-    const targetList = (idxs.length === 1 && v92Scope === 'single')
-      ? canvaFrames.map((_, i) => i)
-      : idxs;
-    targetList.forEach((frameIdx, posInList) => {
+    idxs.forEach((frameIdx, posInList) => {
       const f = canvaFrames[frameIdx];
       if (!f) return;
       ensureFrameProps(f);
@@ -9174,13 +9189,11 @@
       f.panXMm = 0;
       f.panYMm = 0;
     });
-    window.v92SyncAlignUI();
+    window.v93SyncAlignUI();
     renderCanvaStudio();
-    const s = document.getElementById('status-msg');
-    if (s) s.innerText = `Book Spread applied to ${targetList.length} photo(s) (1→RIGHT, 2→LEFT)`;
   };
 
-  window.v92ResetPhoto = function() {
+  window.v93ResetPhoto = function() {
     if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
     const idxs = getTargetIndices();
     idxs.forEach(i => {
@@ -9194,25 +9207,11 @@
       f.panYMm = 0;
       f.zoom = 1;
     });
-    window.v92SyncAlignUI();
-    renderCanvaStudio();
-    const s = document.getElementById('status-msg');
-    if (s) s.innerText = `Reset ${idxs.length} photo(s) to default`;
-  };
-
-  window.v92ResetPhotoPos = function() {
-    const idxs = getTargetIndices();
-    idxs.forEach(i => {
-      const f = canvaFrames[i];
-      if (!f) return;
-      ensureFrameProps(f);
-      f.panXMm = 0;
-      f.panYMm = 0;
-    });
+    window.v93SyncAlignUI();
     renderCanvaStudio();
   };
 
-  window.v92NudgePhoto = function(dxMm, dyMm) {
+  window.v93NudgePhoto = function(dxMm, dyMm) {
     const idxs = getTargetIndices();
     idxs.forEach(i => {
       const f = canvaFrames[i];
@@ -9224,17 +9223,45 @@
     renderCanvaStudio();
   };
 
-  // Keyboard Arrow Key Nudge for selected/targeted photos (desktop)
+  window.v93ZoomPhoto = function(delta) {
+    const idxs = getTargetIndices();
+    idxs.forEach(i => {
+      const f = canvaFrames[i];
+      if (!f) return;
+      ensureFrameProps(f);
+      f.zoom = Math.max(0.4, Math.min(3.5, Math.round(((f.zoom || 1) + delta) * 100) / 100));
+    });
+    renderCanvaStudio();
+  };
+
+  // Desktop Ctrl/Cmd + (+ / - / 0) Zoom & Keyboard Arrows
   document.addEventListener('keydown', (e) => {
     if (currentTab !== 'canva') return;
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key === '=' || e.key === '+') { e.preventDefault(); window.v93ZoomPhoto(0.15); return; }
+      if (e.key === '-') { e.preventDefault(); window.v93ZoomPhoto(-0.15); return; }
+      if (e.key === '0') { e.preventDefault(); window.v93ResetPhoto(); return; }
+    }
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     const step = e.shiftKey ? 5 : 1;
-    if (e.key === 'ArrowLeft') { e.preventDefault(); window.v92NudgePhoto(-step, 0); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); window.v92NudgePhoto(step, 0); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); window.v92NudgePhoto(0, -step); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); window.v92NudgePhoto(0, step); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); window.v93NudgePhoto(-step, 0); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); window.v93NudgePhoto(step, 0); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); window.v93NudgePhoto(0, -step); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); window.v93NudgePhoto(0, step); }
   });
+
+  function showGhostOverlay(imgSrc) {
+    const ov = document.getElementById('v93-ghost-overlay');
+    const im = document.getElementById('v93-ghost-img');
+    if (!ov || !im || !imgSrc) return;
+    im.src = imgSrc;
+    ov.classList.add('show');
+  }
+  function hideGhostOverlay() {
+    const ov = document.getElementById('v93-ghost-overlay');
+    if (ov) ov.classList.remove('show');
+  }
 
   function applyFullPageGridLines() {
     const m = (typeof getCanvaUnitMetrics === 'function') ? getCanvaUnitMetrics() : { gridVal: 0, gapMm: 1 };
@@ -9281,45 +9308,75 @@
         img.style.transformOrigin = `${f.posX || 'center'} ${f.posY || 'center'}`;
       }
 
-      if (slot.dataset.v92TouchBound !== '1') {
-        slot.dataset.v92TouchBound = '1';
+      if (slot.dataset.v93TouchBound !== '1') {
+        slot.dataset.v93TouchBound = '1';
+        let startDist = 0, startZoom = 1, pinching = false;
         let tStartX = 0, tStartY = 0, origPanX = 0, origPanY = 0, touching = false;
+
         slot.addEventListener('touchstart', (e) => {
-          if (e.touches.length !== 1) return;
           selectedCanvaFrameId = f.id;
-          window.v92SyncAlignUI();
-          touching = true;
-          tStartX = e.touches[0].clientX;
-          tStartY = e.touches[0].clientY;
-          origPanX = f.panXMm || 0;
-          origPanY = f.panYMm || 0;
+          window.v93SyncAlignUI();
+          if (e.touches.length === 2) {
+            pinching = true;
+            touching = false;
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            startDist = Math.hypot(dx, dy) || 1;
+            startZoom = f.zoom || 1;
+            if (f.img && f.img.src) showGhostOverlay(f.img.src);
+          } else if (e.touches.length === 1) {
+            touching = true;
+            tStartX = e.touches[0].clientX;
+            tStartY = e.touches[0].clientY;
+            origPanX = f.panXMm || 0;
+            origPanY = f.panYMm || 0;
+          }
         }, { passive: true });
+
         slot.addEventListener('touchmove', (e) => {
-          if (!touching || e.touches.length !== 1) return;
-          const dx = (e.touches[0].clientX - tStartX) / 2;
-          const dy = (e.touches[0].clientY - tStartY) / 2;
-          f.panXMm = Math.round((origPanX + dx) * 10) / 10;
-          f.panYMm = Math.round((origPanY + dy) * 10) / 10;
-          const im = slot.querySelector('.canva-photo-inner img');
-          if (im) im.style.transform = `translate(${f.panXMm * 2}px, ${f.panYMm * 2}px) scale(${f.zoom || 1})`;
+          if (pinching && e.touches.length === 2) {
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const dist = Math.hypot(dx, dy) || startDist;
+            f.zoom = Math.max(0.4, Math.min(3.5, Math.round((startZoom * (dist / startDist)) * 100) / 100));
+            const im = slot.querySelector('.canva-photo-inner img');
+            if (im) im.style.transform = `translate(${(f.panXMm || 0) * 2}px, ${(f.panYMm || 0) * 2}px) scale(${f.zoom})`;
+          } else if (touching && e.touches.length === 1) {
+            const dx = (e.touches[0].clientX - tStartX) / 2;
+            const dy = (e.touches[0].clientY - tStartY) / 2;
+            f.panXMm = Math.round((origPanX + dx) * 10) / 10;
+            f.panYMm = Math.round((origPanY + dy) * 10) / 10;
+            const im = slot.querySelector('.canva-photo-inner img');
+            if (im) im.style.transform = `translate(${f.panXMm * 2}px, ${f.panYMm * 2}px) scale(${f.zoom || 1})`;
+          }
         }, { passive: true });
-        slot.addEventListener('touchend', () => { touching = false; });
+
+        slot.addEventListener('touchend', () => {
+          touching = false;
+          pinching = false;
+          hideGhostOverlay();
+        });
+
+        slot.addEventListener('dragstart', () => {
+          if (f.img && f.img.src) showGhostOverlay(f.img.src);
+        });
+        slot.addEventListener('dragend', hideGhostOverlay);
       }
     });
   }
 
-  const _v92PrevRender = window.renderCanvaStudio;
+  const _v93PrevRender = window.renderCanvaStudio;
   window.renderCanvaStudio = function() {
-    if (typeof _v92PrevRender === 'function') _v92PrevRender();
-    injectV92Controls();
-    window.v92SyncAlignUI();
+    if (typeof _v93PrevRender === 'function') _v93PrevRender();
+    injectV93Controls();
+    window.v93SyncAlignUI();
     applyFullPageGridLines();
     applyPerFrameFitAndPan();
   };
 
   window.addEventListener('DOMContentLoaded', () => {
-    injectV92Controls();
-    window.v92SyncAlignUI();
+    injectV93Controls();
+    window.v93SyncAlignUI();
     setTimeout(() => {
       applyFullPageGridLines();
       applyPerFrameFitAndPan();
