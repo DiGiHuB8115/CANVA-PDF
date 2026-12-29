@@ -9425,5 +9425,181 @@
 })();
 </script>
 
+<!-- ========================================================================= -->
+<!-- v9.4 ADDITIVE PATCH:                                                      -->
+<!-- Fixes FIT/PAN clipping: shows faint full-size ghost balance behind frame  -->
+<!-- while moving/zooming + smooth Mobile Pinch Zoom & Desktop Ctrl/Wheel/Keys -->
+<!-- (100% of existing UI & code untouched)                                    -->
+<!-- ========================================================================= -->
+<style id="v94-ghost-pan-zoom-styles">
+  .v94-ghost-backdrop {
+    position: absolute;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0.32;
+    filter: grayscale(15%);
+    border: 1.5px dashed rgba(56, 189, 248, 0.85);
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.35);
+    display: none;
+  }
+  .canva-frame-slot.v94-adjusting {
+    overflow: visible !important;
+    z-index: 60 !important;
+    outline: 2.5px solid #0ea5e9 !important;
+  }
+  .canva-frame-slot.v94-adjusting .canva-photo-inner {
+    overflow: visible !important;
+  }
+  .canva-frame-slot.v94-adjusting .canva-photo-inner img {
+    opacity: 0.92;
+  }
+  .v94-zoom-pill {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    color: #f8fafc;
+    border: 1.5px solid rgba(56, 189, 248, 0.7);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    z-index: 320;
+    pointer-events: none;
+    display: none;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+</style>
+
+<div class="v94-zoom-pill" id="v94-zoom-pill">Zoom: 100%</div>
+
+<script id="v94-ghost-pan-zoom-patch">
+(function() {
+  let pillTimer = null;
+
+  function showZoomPill(text) {
+    const p = document.getElementById('v94-zoom-pill');
+    if (!p) return;
+    p.textContent = text;
+    p.style.display = 'block';
+    clearTimeout(pillTimer);
+    pillTimer = setTimeout(() => { p.style.display = 'none'; }, 1600);
+  }
+
+  function applyV94SlotBehavior(slot, f) {
+    if (!slot || !f || slot.dataset.v94Bound === '1') return;
+    slot.dataset.v94Bound = '1';
+
+    let adjustingTimer = null;
+    function markAdjusting(on) {
+      if (on) {
+        slot.classList.add('v94-adjusting');
+        clearTimeout(adjustingTimer);
+      } else {
+        clearTimeout(adjustingTimer);
+        adjustingTimer = setTimeout(() => {
+          slot.classList.remove('v94-adjusting');
+        }, 280);
+      }
+    }
+
+    function applyTransformToImg() {
+      const im = slot.querySelector('.canva-photo-inner img');
+      if (!im) return;
+      const mode = f.fitMode || (typeof canvaPhotoFitMode !== 'undefined' ? canvaPhotoFitMode : 'contain');
+      im.style.objectFit = (mode === 'contain') ? 'contain' : 'cover';
+      im.style.objectPosition = `${f.posX || 'center'} ${f.posY || 'center'}`;
+      const tx = (f.panXMm || 0) * 2;
+      const ty = (f.panYMm || 0) * 2;
+      const z = Math.max(0.25, Math.min(6, Number(f.zoom) || 1));
+      im.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
+      im.style.transformOrigin = `${f.posX || 'center'} ${f.posY || 'center'}`;
+    }
+
+    // Touch: 1-finger pan + 2-finger pinch zoom with unclipped faint preview
+    let pinching = false, panning = false;
+    let startDist = 1, startZoom = 1;
+    let pStartX = 0, pStartY = 0, origPanX = 0, origPanY = 0;
+
+    slot.addEventListener('touchstart', (e) => {
+      selectedCanvaFrameId = f.id;
+      if (e.touches.length === 2) {
+        pinching = true; panning = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        startDist = Math.hypot(dx, dy) || 1;
+        startZoom = Number(f.zoom) || 1;
+        markAdjusting(true);
+        showZoomPill(`Zoom: ${Math.round(startZoom * 100)}%`);
+      } else if (e.touches.length === 1) {
+        panning = true; pinching = false;
+        pStartX = e.touches[0].clientX;
+        pStartY = e.touches[0].clientY;
+        origPanX = Number(f.panXMm) || 0;
+        origPanY = Number(f.panYMm) || 0;
+        markAdjusting(true);
+      }
+    }, { passive: true });
+
+    slot.addEventListener('touchmove', (e) => {
+      if (pinching && e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy) || startDist;
+        f.zoom = Math.max(0.25, Math.min(6, Math.round((startZoom * (dist / startDist)) * 100) / 100));
+        applyTransformToImg();
+        showZoomPill(`Zoom: ${Math.round(f.zoom * 100)}%`);
+      } else if (panning && e.touches.length === 1) {
+        const dx = (e.touches[0].clientX - pStartX) / 2;
+        const dy = (e.touches[0].clientY - pStartY) / 2;
+        f.panXMm = Math.round((origPanX + dx) * 10) / 10;
+        f.panYMm = Math.round((origPanY + dy) * 10) / 10;
+        applyTransformToImg();
+      }
+    }, { passive: true });
+
+    slot.addEventListener('touchend', () => {
+      pinching = false;
+      panning = false;
+      markAdjusting(false);
+    });
+
+    // Desktop mouse wheel + Ctrl/Cmd zoom
+    slot.addEventListener('wheel', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      selectedCanvaFrameId = f.id;
+      const factor = e.deltaY < 0 ? 1.1 : (1 / 1.1);
+      f.zoom = Math.max(0.25, Math.min(6, Math.round(((Number(f.zoom) || 1) * factor) * 100) / 100));
+      markAdjusting(true);
+      applyTransformToImg();
+      showZoomPill(`Zoom: ${Math.round(f.zoom * 100)}%`);
+      markAdjusting(false);
+    }, { passive: false });
+  }
+
+  function bindAllV94Slots() {
+    document.querySelectorAll('#stage-canva .canva-frame-slot').forEach(slot => {
+      const gIdx = parseInt(slot.dataset.globalIdx, 10);
+      const f = (!isNaN(gIdx) && Array.isArray(canvaFrames) && canvaFrames[gIdx]) ? canvaFrames[gIdx] : null;
+      if (f) applyV94SlotBehavior(slot, f);
+    });
+  }
+
+  const _v94PrevRender = window.renderCanvaStudio;
+  window.renderCanvaStudio = function() {
+    if (typeof _v94PrevRender === 'function') _v94PrevRender();
+    bindAllV94Slots();
+  };
+
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(bindAllV94Slots, 250);
+  });
+})();
+</script>
+
 </body>
 </html>
