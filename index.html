@@ -9603,7 +9603,8 @@
 
 
 
-<style id="v97-frame-fit-pan-zoom-css">
+
+<style id="v98-frame-fit-pan-zoom-css">
   .canva-photo-inner {
     position: relative !important;
     overflow: hidden !important;
@@ -9625,7 +9626,7 @@
     transform-origin: center center !important;
     will-change: transform;
   }
-  .v97-pill-btn {
+  .v98-pill-btn {
     position: absolute;
     bottom: 3px;
     background: rgba(15, 23, 42, 0.90);
@@ -9639,10 +9640,10 @@
     z-index: 30;
     line-height: 1.2;
   }
-  .v97-fit-btn { left: 3px; }
-  .v97-fit-btn.is-cover { color: #fde047; border-color: rgba(253, 224, 71, 0.9); }
-  .v97-rst-btn { right: 3px; color: #4ade80; border-color: rgba(74, 222, 128, 0.8); }
-  #v97-sync-all-bar {
+  .v98-fit-btn { left: 3px; }
+  .v98-fit-btn.is-cover { color: #fde047; border-color: rgba(253, 224, 71, 0.9); }
+  .v98-rst-btn { right: 3px; color: #4ade80; border-color: rgba(74, 222, 128, 0.8); }
+  #v98-sync-all-bar {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -9657,7 +9658,7 @@
     color: #f8fafc;
     font-weight: 700;
   }
-  .v97-bar-btn {
+  .v98-bar-btn {
     border: 1px solid rgba(56, 189, 248, 0.6);
     background: rgba(2, 132, 199, 0.25);
     color: #e0f2fe;
@@ -9667,14 +9668,14 @@
     font-weight: 800;
     cursor: pointer;
   }
-  .v97-bar-btn.active {
+  .v98-bar-btn.active {
     background: #10b981;
     border-color: #34d399;
     color: #022c22;
   }
 </style>
 
-<script id="v97-frame-fit-pan-zoom-js">
+<script id="v98-frame-fit-pan-zoom-js">
 (function () {
   if (typeof canvaPhotoFitMode !== 'undefined') {
     canvaPhotoFitMode = 'contain';
@@ -9682,7 +9683,7 @@
   const initFitSel = document.getElementById('canva-photo-fit-mode');
   if (initFitSel) initFitSel.value = 'contain';
 
-  window.v97SyncAllFrames = false;
+  window.v98SyncAllFrames = false;
 
   function ensureFrameState(f) {
     if (!f) return;
@@ -9722,7 +9723,7 @@
   }
 
   function getTargets(primaryFrame) {
-    if (window.v97SyncAllFrames) {
+    if (window.v98SyncAllFrames) {
       canvaFrames.forEach(ensureFrameState);
       return canvaFrames;
     }
@@ -9731,8 +9732,8 @@
   }
 
   function bindInnerPanZoom(inner, imgEl, f, getScale) {
-    if (!inner || !imgEl || !f || inner.dataset.v97Bound === '1') return;
-    inner.dataset.v97Bound = '1';
+    if (!inner || !imgEl || !f || inner.dataset.v98Bound === '1') return;
+    inner.dataset.v98Bound = '1';
 
     const pointers = new Map();
     let lastPinchDist = null;
@@ -9772,7 +9773,7 @@
           getTargets(f).forEach(t => {
             t.zoom = Math.max(0.3, Math.min(5, +(t.zoom * ratio).toFixed(3)));
           });
-          if (window.v97SyncAllFrames) syncTransformToDOM();
+          if (window.v98SyncAllFrames) syncTransformToDOM();
           else applyTransform(imgEl, f, scale);
         }
         lastPinchDist = dist;
@@ -9783,7 +9784,7 @@
           o.f.panXMm = +(o.x + dxMm).toFixed(2);
           o.f.panYMm = +(o.y + dyMm).toFixed(2);
         });
-        if (window.v97SyncAllFrames) syncTransformToDOM();
+        if (window.v98SyncAllFrames) syncTransformToDOM();
         else applyTransform(imgEl, f, scale);
       }
     });
@@ -9802,12 +9803,11 @@
       getTargets(f).forEach(t => {
         t.zoom = Math.max(0.3, Math.min(5, +(t.zoom * factor).toFixed(3)));
       });
-      if (window.v97SyncAllFrames) syncTransformToDOM();
+      if (window.v98SyncAllFrames) syncTransformToDOM();
       else applyTransform(imgEl, f, getScale());
     }, { passive: false });
   }
 
-  // Desktop keyboard controls: Arrow keys pan, +/- zoom, R or 0 reset
   document.addEventListener('keydown', (e) => {
     if (currentTab !== 'canva') return;
     const tag = document.activeElement ? document.activeElement.tagName : '';
@@ -9831,46 +9831,44 @@
     }
   });
 
-  // Ensure toolbar bar exists above Canva stage
-  function ensureV97Bar() {
+  function ensureV98Bar() {
     const wrap = document.getElementById('stage-canva');
-    if (!wrap || document.getElementById('v97-sync-all-bar')) return;
+    if (!wrap || document.getElementById('v98-sync-all-bar')) return;
     const bar = document.createElement('div');
-    bar.id = 'v97-sync-all-bar';
+    bar.id = 'v98-sync-all-bar';
     bar.innerHTML = `
-      <button type="button" class="v97-bar-btn" id="v97-sync-toggle" onclick="window.v97ToggleSyncAll()">Move All: OFF</button>
-      <button type="button" class="v97-bar-btn" onclick="window.v97SetAllFit('contain')">All FIT</button>
-      <button type="button" class="v97-bar-btn" onclick="window.v97SetAllFit('cover')">All UNFIT</button>
-      <button type="button" class="v97-bar-btn" onclick="window.v97ResetAll()">Reset All</button>
+      <button type="button" class="v98-bar-btn" id="v98-sync-toggle" onclick="window.v98ToggleSyncAll()">Move All: OFF</button>
+      <button type="button" class="v98-bar-btn" onclick="window.v98SetAllFit('contain')">All FIT</button>
+      <button type="button" class="v98-bar-btn" onclick="window.v98SetAllFit('cover')">All UNFIT</button>
+      <button type="button" class="v98-bar-btn" onclick="window.v98ResetAll()">Reset All</button>
     `;
     const pill = document.getElementById('canva-capacity-pill');
     if (pill && pill.nextSibling) wrap.insertBefore(bar, pill.nextSibling);
     else wrap.appendChild(bar);
   }
 
-  window.v97ToggleSyncAll = function() {
-    window.v97SyncAllFrames = !window.v97SyncAllFrames;
-    const b = document.getElementById('v97-sync-toggle');
+  window.v98ToggleSyncAll = function() {
+    window.v98SyncAllFrames = !window.v98SyncAllFrames;
+    const b = document.getElementById('v98-sync-toggle');
     if (b) {
-      b.textContent = window.v97SyncAllFrames ? 'Move All: ON' : 'Move All: OFF';
-      b.classList.toggle('active', window.v97SyncAllFrames);
+      b.textContent = window.v98SyncAllFrames ? 'Move All: ON' : 'Move All: OFF';
+      b.classList.toggle('active', window.v98SyncAllFrames);
     }
   };
-  window.v97SetAllFit = function(mode) {
+  window.v98SetAllFit = function(mode) {
     const m = mode === 'cover' ? 'cover' : 'contain';
     canvaPhotoFitMode = m;
     canvaFrames.forEach(f => { ensureFrameState(f); f.fitMode = m; });
     renderCanvaStudio();
   };
-  window.v97ResetAll = function() {
+  window.v98ResetAll = function() {
     canvaFrames.forEach(f => { f.zoom = 1; f.panXMm = 0; f.panYMm = 0; f.fitMode = 'contain'; });
     renderCanvaStudio();
   };
 
-  // Dropdown FIT / UNFIT handler
   window.setCanvaPhotoFitMode = function (mode) {
     const m = mode === 'contain' ? 'contain' : 'cover';
-    if (window.v97SyncAllFrames || !selectedCanvaFrameId) {
+    if (window.v98SyncAllFrames || !selectedCanvaFrameId) {
       canvaPhotoFitMode = m;
       canvaFrames.forEach(fr => { ensureFrameState(fr); fr.fitMode = m; });
     } else {
@@ -9880,7 +9878,6 @@
     renderCanvaStudio();
   };
 
-  // Export high-res canvas with exact per-frame fitMode + zoom + pan
   window.buildCanvaHighResCanvas = function () {
     const pxPerMm = 11.811;
     const out = document.createElement('canvas');
@@ -9944,11 +9941,27 @@
     return out;
   };
 
-  // Decorate frames after renderCanvaStudio
   const origRender = window.renderCanvaStudio;
   window.renderCanvaStudio = function () {
     if (typeof origRender === 'function') origRender();
-    ensureV97Bar();
+    ensureV98Bar();
+
+    // Deduplicate multi-page stack wrappers & badges
+    const stack = document.getElementById('canva-multi-pages-stack');
+    const stage = document.getElementById('canva-paper-canvas');
+    if (stack && stack.style.display !== 'none') {
+      stack.querySelectorAll('.canva-page-badge').forEach(b => b.remove());
+      stack.querySelectorAll('.canva-page-block').forEach(block => {
+        const canvases = block.querySelectorAll('.canva-paper-canvas');
+        if (canvases.length > 1) {
+          for (let i = 1; i < canvases.length; i++) canvases[i].remove();
+        }
+      });
+      if (stage && window.canvaViewMode === 'stack') {
+        stage.style.setProperty('display', 'none', 'important');
+      }
+    }
+
     const metrics = getCanvaUnitMetrics();
     const perPage = (typeof getTargetPerPageCount === 'function') ? getTargetPerPageCount(metrics) : Math.max(1, metrics.maxFit || 1);
 
@@ -9966,16 +9979,15 @@
         const imgEl = inner ? inner.querySelector('img') : null;
         if (!imgEl) return;
 
-        // Disable HTML5 drag on inner photo frame so touch/mouse drag smoothly pans the photo
         slot.draggable = false;
         applyTransform(imgEl, f, getScale());
         bindInnerPanZoom(inner, imgEl, f, getScale);
 
-        let fitBtn = slot.querySelector('.v97-fit-btn');
+        let fitBtn = slot.querySelector('.v98-fit-btn');
         if (!fitBtn) {
           fitBtn = document.createElement('button');
           fitBtn.type = 'button';
-          fitBtn.className = 'v97-pill-btn v97-fit-btn';
+          fitBtn.className = 'v98-pill-btn v98-fit-btn';
           fitBtn.addEventListener('pointerdown', e => e.stopPropagation());
           fitBtn.addEventListener('click', e => {
             e.stopPropagation();
@@ -9989,10 +10001,10 @@
         fitBtn.textContent = f.fitMode === 'cover' ? 'UNFIT' : 'FIT';
         fitBtn.classList.toggle('is-cover', f.fitMode === 'cover');
 
-        if (!slot.querySelector('.v97-rst-btn')) {
+        if (!slot.querySelector('.v98-rst-btn')) {
           const rstBtn = document.createElement('button');
           rstBtn.type = 'button';
-          rstBtn.className = 'v97-pill-btn v97-rst-btn';
+          rstBtn.className = 'v98-pill-btn v98-rst-btn';
           rstBtn.textContent = '↺';
           rstBtn.title = 'Reset frame';
           rstBtn.addEventListener('pointerdown', e => e.stopPropagation());
@@ -10006,12 +10018,10 @@
       });
     }
 
-    const stage = document.getElementById('canva-paper-canvas');
     if (stage && stage.style.display !== 'none') {
       const offset = ((window.canvaCurrentPage || 1) - 1) * perPage;
       wirePage(stage, canvaFrames.slice(offset, offset + perPage), offset);
     }
-    const stack = document.getElementById('canva-multi-pages-stack');
     if (stack && stack.style.display !== 'none') {
       stack.querySelectorAll('.canva-page-block').forEach((block, pIdx) => {
         const pageEl = block.querySelector('.canva-paper-canvas') || block;
