@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digi-photo-pdf-editor-v9-4-ghost-pan-zoom-final';
+const CACHE_NAME = 'digi-photo-pdf-editor-v9-5-frame-crop-gesture';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
