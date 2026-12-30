@@ -1079,7 +1079,7 @@
     .canva-photo-inner img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       pointer-events: none;
       display: block;
     }
@@ -3235,7 +3235,7 @@
 
         if (f.img) {
           // Draw the full source image using the same per-frame fit/zoom/pan as the editor.
-          const mode = f.fitMode || canvaPhotoFitMode || 'cover';
+          const mode = f.fitMode || canvaPhotoFitMode || 'contain';
           const ratio = (mode === 'contain')
             ? Math.min(dw / f.img.width, dh / f.img.height)
             : Math.max(dw / f.img.width, dh / f.img.height);
@@ -6088,7 +6088,7 @@
     const _v68RenderCanvaStudio = renderCanvaStudio;
     renderCanvaStudio = function() {
       _v68RenderCanvaStudio();
-      const objFit = canvaPhotoFitMode === 'contain' ? 'contain' : 'cover';
+      const objFit = (canvaPhotoFitMode || 'contain') === 'cover' ? 'cover' : 'contain';
       document.querySelectorAll('#stage-canva .canva-photo-inner img').forEach(img => {
         img.style.objectFit = objFit;
       });
@@ -7761,7 +7761,7 @@
           if (f.img) {
             const im = document.createElement('img');
             im.src = f.img.src;
-            im.style.objectFit = canvaPhotoFitMode === 'contain' ? 'contain' : 'cover';
+            im.style.objectFit = (canvaPhotoFitMode || 'contain') === 'cover' ? 'cover' : 'contain';
             inner.appendChild(im);
           } else {
             const ph = document.createElement('div');
@@ -10031,6 +10031,57 @@
     }
   };
 })();
+</script>
+
+
+<script id="v99-no-auto-crop-final">
+  (function() {
+    // 1. Force default Fit (No Crop / Full Ratio) on startup
+    window.canvaPhotoFitMode = 'contain';
+    try { canvaPhotoFitMode = 'contain'; } catch(e) {}
+
+    function enforceFitDropdown() {
+      const fitSel = document.getElementById('canva-photo-fit-mode');
+      if (fitSel && fitSel.value !== 'cover' && fitSel.value !== 'contain') {
+        fitSel.value = 'contain';
+      }
+      if (fitSel && !fitSel.dataset.v99Bound) {
+        fitSel.value = 'contain';
+        fitSel.dataset.v99Bound = '1';
+      }
+    }
+
+    // 2. Clean CSS rule: default is contain (no crop), cover only when user explicitly selects Unfit
+    const styleEl = document.createElement('style');
+    styleEl.id = 'v99-fit-style';
+    styleEl.textContent = `
+      .canva-photo-inner img { object-fit: contain !important; }
+      .canva-photo-inner.is-unfit-cover img { object-fit: cover !important; }
+    `;
+    document.head.appendChild(styleEl);
+
+    // 3. Wrap renderCanvaStudio to always respect selected Fit/Unfit mode cleanly
+    const origRender = window.renderCanvaStudio;
+    if (typeof origRender === 'function') {
+      window.renderCanvaStudio = function() {
+        enforceFitDropdown();
+        const res = origRender.apply(this, arguments);
+        const mode = (document.getElementById('canva-photo-fit-mode')?.value) || window.canvaPhotoFitMode || 'contain';
+        document.querySelectorAll('#stage-canva .canva-photo-inner').forEach(box => {
+          box.classList.toggle('is-unfit-cover', mode === 'cover');
+          const img = box.querySelector('img');
+          if (img) img.style.objectFit = (mode === 'cover') ? 'cover' : 'contain';
+        });
+        return res;
+      };
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', enforceFitDropdown);
+    } else {
+      enforceFitDropdown();
+    }
+  })();
 </script>
 
 </body>
