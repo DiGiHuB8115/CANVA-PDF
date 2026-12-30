@@ -1,10 +1,11 @@
-DigiHub Canva Studio non-destructive frame pan/zoom fix (v2)
+DigiHub Canva Studio Fit / Unfit + Pan / Zoom correction (v3)
 
-Main correction:
-- The image is rendered at its full natural aspect ratio and scaled to cover/contain the frame.
-- The frame viewport clips the image only for the normal canvas view; the source image is not destructively cropped.
-- During adjustment, the complete image is revealed outside the frame so hidden top/bottom/side portions can be repositioned.
-- On release, the frame crop is restored while all original image pixels remain available for further adjustments.
-- Pointer gestures support one-finger/mouse drag and two-pointer pinch zoom.
-- Ctrl/Cmd + mouse wheel zooms; keyboard arrows pan; + / - zoom; 0 resets.
-- Existing interface and other tabs are retained.
+Expected behavior:
+- Newly added photos default to FIT (contain): the entire gallery image is visible, preserving its original aspect ratio.
+- Portrait photos in landscape/wider frames show white side bands; landscape photos in portrait frames show top/bottom bands.
+- Dragging moves the image inside the fixed frame viewport; it does not move the frame or expose a detached image in a corner.
+- Pinch zoom and Ctrl/Cmd + mouse wheel zoom work on the selected frame.
+- UNFIT is an explicit cover/crop choice. FIT restores the full original image.
+- Reset returns the selected target frames to full-image FIT, centered, zoom 100%.
+- Export uses the same per-frame fit, alignment, pan and zoom as the preview.
+- Existing interface and other tabs retained.

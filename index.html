@@ -9001,7 +9001,7 @@
 
   function ensureFrameProps(f) {
     if (!f) return;
-    if (typeof f.fitMode === 'undefined') f.fitMode = (typeof canvaPhotoFitMode !== 'undefined' ? canvaPhotoFitMode : 'cover');
+    if (typeof f.fitMode === 'undefined') f.fitMode = 'contain';
     if (typeof f.panXMm === 'undefined') f.panXMm = 0;
     if (typeof f.panYMm === 'undefined') f.panYMm = 0;
     if (typeof f.zoom === 'undefined') f.zoom = 1;
@@ -9214,7 +9214,7 @@
       const f = canvaFrames[i];
       if (!f) return;
       ensureFrameProps(f);
-      f.fitMode = 'cover';
+      f.fitMode = 'contain';
       f.posX = 'center';
       f.posY = 'center';
       f.panXMm = 0;
@@ -9306,137 +9306,100 @@
   }
 
   function applyPerFrameFitAndPan() {
-    document.querySelectorAll('.canva-frame-slot[data-global-idx]').forEach(slot => {
-      const gIdx = parseInt(slot.dataset.globalIdx, 10);
-      const f = (!isNaN(gIdx) && canvaFrames[gIdx]) ? canvaFrames[gIdx] : null;
+    document.querySelectorAll('#stage-canva .canva-frame-slot[data-global-idx]').forEach(slot => {
+      const i = Number(slot.dataset.globalIdx);
+      const f = Number.isInteger(i) ? canvaFrames[i] : null;
       if (!f) return;
+      if (f.__v96ImageRef !== f.img) {
+        f.__v96ImageRef = f.img;
+        f.fitMode = 'contain';
+        f.panXMm = 0; f.panYMm = 0; f.zoom = 1;
+        f.posX = 'center'; f.posY = 'center';
+      }
       ensureFrameProps(f);
       const inner = slot.querySelector('.canva-photo-inner');
       const img = inner && inner.querySelector('img');
       if (!inner || !img) return;
 
-      // Keep the complete original image geometry. Never use object-fit:cover
-      // as the crop source, because that discards the hidden top/bottom pixels.
-      const renderImage = () => {
-        const boxW = inner.clientWidth || parseFloat(inner.style.width) || 1;
-        const boxH = inner.clientHeight || parseFloat(inner.style.height) || 1;
-        const naturalW = img.naturalWidth || boxW;
-        const naturalH = img.naturalHeight || boxH;
-        const fit = (f.fitMode === 'contain') ? 'contain' : 'cover';
-        const baseScale = fit === 'contain'
-          ? Math.min(boxW / naturalW, boxH / naturalH)
-          : Math.max(boxW / naturalW, boxH / naturalH);
-        const imageW = naturalW * baseScale;
-        const imageH = naturalH * baseScale;
-        const pxPerMmX = boxW / Math.max(1, Number(f.wMm) || 1);
-        const pxPerMmY = boxH / Math.max(1, Number(f.hMm) || 1);
-        const tx = (Number(f.panXMm) || 0) * pxPerMmX;
-        const ty = (Number(f.panYMm) || 0) * pxPerMmY;
+      const paint = () => {
+        const w = inner.clientWidth || parseFloat(inner.style.width) || 1;
+        const h = inner.clientHeight || parseFloat(inner.style.height) || 1;
+        const pxPerMmX = w / Math.max(1, Number(f.wMm) || 1);
+        const pxPerMmY = h / Math.max(1, Number(f.hMm) || 1);
+        const mode = f.fitMode === 'cover' ? 'cover' : 'contain';
         img.style.position = 'absolute';
-        img.style.left = '50%';
-        img.style.top = '50%';
-        img.style.inset = 'auto';
-        img.style.width = imageW + 'px';
-        img.style.height = imageH + 'px';
+        img.style.left = '0';
+        img.style.top = '0';
+        img.style.right = 'auto';
+        img.style.bottom = 'auto';
+        img.style.width = '100%';
+        img.style.height = '100%';
         img.style.maxWidth = 'none';
         img.style.maxHeight = 'none';
-        img.style.objectFit = 'fill';
-        img.style.objectPosition = 'center center';
+        img.style.objectFit = mode;
+        img.style.objectPosition = `${f.posX || 'center'} ${f.posY || 'center'}`;
         img.style.transformOrigin = 'center center';
-        img.style.transform = `translate(-50%, -50%) translate(${tx}px, ${ty}px) scale(${Math.max(0.25, Math.min(6, Number(f.zoom) || 1))})`;
+        img.style.transform = `translate(${(Number(f.panXMm)||0)*pxPerMmX}px, ${(Number(f.panYMm)||0)*pxPerMmY}px) scale(${Math.max(.25,Math.min(6,Number(f.zoom)||1))})`;
       };
-      if (img.complete && img.naturalWidth) renderImage();
-      else img.addEventListener('load', renderImage, { once: true });
+      if (img.complete && img.naturalWidth) paint();
+      else img.addEventListener('load', paint, { once:true });
 
-      if (inner.dataset.photoGestureBound === 'v95') return;
-      inner.dataset.photoGestureBound = 'v95';
-      const pointers = new Map();
-      let startX = 0, startY = 0, startPanX = 0, startPanY = 0;
-      let pinchStartDistance = 0, pinchStartZoom = 1;
-      let adjusting = false;
-
-      const selectFrame = () => {
+      if (inner.dataset.photoGestureBound === 'v96') return;
+      inner.dataset.photoGestureBound = 'v96';
+      const pts = new Map();
+      let sx=0, sy=0, startPX=0, startPY=0, pinchDist=0, pinchZoom=1;
+      const select = () => {
         selectedCanvaFrameId = f.id;
+        document.querySelectorAll('#stage-canva .canva-frame-slot').forEach(x=>x.classList.toggle('active-target',x===slot));
         if (window.v93SyncAlignUI) window.v93SyncAlignUI();
       };
-      const setAdjusting = value => {
-        adjusting = value;
-        slot.classList.toggle('v95-adjusting', value);
-        inner.classList.toggle('v95-adjusting', value);
-      };
-      const refresh = () => renderImage();
-
       inner.addEventListener('pointerdown', e => {
-        if (!f.img) { selectFrame(); return; }
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        selectFrame();
-        try { inner.setPointerCapture(e.pointerId); } catch (_) {}
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        setAdjusting(true);
-        if (pointers.size === 1) {
-          startX = e.clientX; startY = e.clientY;
-          startPanX = Number(f.panXMm) || 0;
-          startPanY = Number(f.panYMm) || 0;
-        } else if (pointers.size === 2) {
-          const pts = Array.from(pointers.values());
-          pinchStartDistance = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-          pinchStartZoom = Number(f.zoom) || 1;
+        if (!f.img || (e.pointerType==='mouse' && e.button!==0)) return;
+        e.preventDefault(); e.stopPropagation(); select();
+        try { inner.setPointerCapture(e.pointerId); } catch(_){}
+        pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        if (pts.size===1) {
+          sx=e.clientX; sy=e.clientY;
+          startPX=Number(f.panXMm)||0; startPY=Number(f.panYMm)||0;
+        } else if (pts.size===2) {
+          const p=Array.from(pts.values());
+          pinchDist=Math.max(1,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y));
+          pinchZoom=Number(f.zoom)||1;
         }
       });
-
       inner.addEventListener('pointermove', e => {
-        if (!pointers.has(e.pointerId)) return;
-        e.preventDefault();
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        const boxW = inner.clientWidth || 1;
-        const boxH = inner.clientHeight || 1;
-        const sx = boxW / Math.max(1, Number(f.wMm) || 1);
-        const sy = boxH / Math.max(1, Number(f.hMm) || 1);
-        if (pointers.size >= 2) {
-          const pts = Array.from(pointers.values());
-          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || pinchStartDistance;
-          f.zoom = Math.max(0.25, Math.min(6, pinchStartZoom * (dist / pinchStartDistance)));
+        if (!pts.has(e.pointerId)) return;
+        e.preventDefault(); pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        const w=inner.clientWidth||1, h=inner.clientHeight||1;
+        if (pts.size>=2) {
+          const p=Array.from(pts.values());
+          const d=Math.max(1,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y));
+          f.zoom=Math.max(.25,Math.min(6,pinchZoom*d/pinchDist));
         } else {
-          f.panXMm = startPanX + (e.clientX - startX) / Math.max(0.01, sx);
-          f.panYMm = startPanY + (e.clientY - startY) / Math.max(0.01, sy);
+          f.panXMm=startPX+(e.clientX-sx)/(w/Math.max(1,Number(f.wMm)||1));
+          f.panYMm=startPY+(e.clientY-sy)/(h/Math.max(1,Number(f.hMm)||1));
         }
-        refresh();
+        paint();
       });
-
-      const endPointer = e => {
-        pointers.delete(e.pointerId);
-        if (pointers.size === 1) {
-          const remaining = Array.from(pointers.values())[0];
-          startX = remaining.x; startY = remaining.y;
-          startPanX = Number(f.panXMm) || 0;
-          startPanY = Number(f.panYMm) || 0;
+      const end = e => {
+        pts.delete(e.pointerId);
+        if (pts.size===1) {
+          const p=Array.from(pts.values())[0];
+          sx=p.x; sy=p.y; startPX=Number(f.panXMm)||0; startPY=Number(f.panYMm)||0;
         }
-        if (!pointers.size) setAdjusting(false);
       };
-      inner.addEventListener('pointerup', endPointer);
-      inner.addEventListener('pointercancel', endPointer);
-      inner.addEventListener('lostpointercapture', endPointer);
-
-      inner.addEventListener('wheel', e => {
-        if (!f.img) return;
-        // Ctrl/Cmd + wheel zooms; plain wheel remains page scrolling.
-        if (!(e.ctrlKey || e.metaKey)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        selectFrame();
-        setAdjusting(true);
-        f.zoom = Math.max(0.25, Math.min(6, (Number(f.zoom) || 1) * Math.exp(-e.deltaY * 0.0015)));
-        refresh();
-        setTimeout(() => setAdjusting(false), 250);
-      }, { passive: false });
-
-      inner.addEventListener('dblclick', e => {
-        e.preventDefault();
-        selectFrame();
-        f.zoom = 1; f.panXMm = 0; f.panYMm = 0;
-        refresh();
+      inner.addEventListener('pointerup',end);
+      inner.addEventListener('pointercancel',end);
+      inner.addEventListener('lostpointercapture',end);
+      inner.addEventListener('wheel',e=>{
+        if (!(e.ctrlKey||e.metaKey)) return;
+        e.preventDefault(); e.stopPropagation(); select();
+        f.zoom=Math.max(.25,Math.min(6,(Number(f.zoom)||1)*Math.exp(-e.deltaY*.0015)));
+        paint();
+      },{passive:false});
+      inner.addEventListener('dblclick',e=>{
+        e.preventDefault(); select();
+        f.zoom=1; f.panXMm=0; f.panYMm=0; paint();
       });
     });
   }
@@ -9513,6 +9476,91 @@
   .canva-frame-slot.v95-adjusting .canva-photo-inner img {
     opacity: .96;
     filter: drop-shadow(0 3px 8px rgba(0,0,0,.35));
+  }
+</style>
+
+
+<script id="v96-correct-fit-pan-zoom">
+(function(){
+  // New photos and global Fit start in contain mode; cover remains an explicit choice.
+  if (typeof canvaPhotoFitMode !== 'undefined') canvaPhotoFitMode = 'contain';
+  if (typeof window.canvaFrameMode !== 'undefined') window.canvaFrameMode = 'fit';
+
+  const prevEnsure = window.ensureFrameProps;
+  function fitProps(f) {
+    if (!f) return;
+    if (typeof f.fitMode === 'undefined') f.fitMode = 'contain';
+    if (typeof f.panXMm === 'undefined') f.panXMm = 0;
+    if (typeof f.panYMm === 'undefined') f.panYMm = 0;
+    if (typeof f.zoom === 'undefined') f.zoom = 1;
+    if (typeof f.posX === 'undefined') f.posX = 'center';
+    if (typeof f.posY === 'undefined') f.posY = 'center';
+  }
+  // Export must use the exact same contain/cover, alignment, pan and zoom as the preview.
+  window.buildCanvaHighResCanvas = function(){
+    const ppm=11.811, out=document.createElement('canvas');
+    out.width=Math.round(canvaPaperMm.w*ppm); out.height=Math.round(canvaPaperMm.h*ppm);
+    const ctx=out.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,out.width,out.height);
+    const m=getCanvaUnitMetrics(), useBorder=studioSwitches.cutBorderEnabled, pad=useBorder?m.gapMm/2:0;
+    canvaFrames.forEach(f=>{
+      fitProps(f);
+      const dx=f.xMm*ppm, dy=f.yMm*ppm, dw=f.wMm*ppm, dh=f.hMm*ppm;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(dx,dy,dw,dh); ctx.clip();
+      if (f.img) {
+        const mode=f.fitMode==='cover'?'cover':'contain';
+        const ratio=mode==='contain'?Math.min(dw/f.img.width,dh/f.img.height):Math.max(dw/f.img.width,dh/f.img.height);
+        const iw=f.img.width*ratio, ih=f.img.height*ratio;
+        const ox=f.posX==='left'? -dw/2+iw/2 : f.posX==='right'? dw/2-iw/2 : 0;
+        const oy=f.posY==='top'? -dh/2+ih/2 : f.posY==='bottom'? dh/2-ih/2 : 0;
+        const px=(Number(f.panXMm)||0)*ppm, py=(Number(f.panYMm)||0)*ppm;
+        const z=Math.max(.25,Math.min(6,Number(f.zoom)||1));
+        ctx.translate(dx+dw/2+px,dy+dh/2+py); ctx.scale(z,z);
+        ctx.drawImage(f.img,-iw/2+ox,-ih/2+oy,iw,ih);
+      } else if (studioSwitches.autoBgEnabled) {
+        ctx.fillStyle=passportBgColor; ctx.fillRect(-dw/2,-dh/2,dw,dh);
+      }
+      ctx.restore();
+      if (useBorder && pad>0) {
+        ctx.save(); ctx.strokeStyle='#64748b'; ctx.lineWidth=2; ctx.setLineDash([10,6]);
+        ctx.strokeRect((f.xMm-pad)*ppm,(f.yMm-pad)*ppm,(f.wMm+pad*2)*ppm,(f.hMm+pad*2)*ppm);
+        ctx.restore();
+      }
+    });
+    return out;
+  };
+
+  // Make FIT/UNFIT/reset apply per selected frame and immediately repaint the live viewport.
+  const oldApplyFit=window.v93ApplyFit;
+  window.v93ApplyFit=function(mode){
+    if (typeof pushCanvaUndoState==='function') pushCanvaUndoState();
+    const ids=(typeof getTargetIndices==='function')?getTargetIndices():canvaFrames.map((_,i)=>i);
+    ids.forEach(i=>{ const f=canvaFrames[i]; if(!f)return; fitProps(f); f.fitMode=mode==='cover'?'cover':'contain'; f.zoom=1; f.panXMm=0; f.panYMm=0; });
+    if (ids.length===canvaFrames.length && typeof canvaPhotoFitMode!=='undefined') canvaPhotoFitMode=mode==='cover'?'cover':'contain';
+    if (window.v93SyncAlignUI) window.v93SyncAlignUI();
+    if (typeof renderCanvaStudio==='function') renderCanvaStudio();
+  };
+  const oldReset=window.v93ResetPhoto;
+  window.v93ResetPhoto=function(){
+    if(typeof pushCanvaUndoState==='function')pushCanvaUndoState();
+    const ids=(typeof getTargetIndices==='function')?getTargetIndices():canvaFrames.map((_,i)=>i);
+    ids.forEach(i=>{const f=canvaFrames[i];if(!f)return;fitProps(f);f.fitMode='contain';f.posX='center';f.posY='center';f.panXMm=0;f.panYMm=0;f.zoom=1;});
+    if(window.v93SyncAlignUI)window.v93SyncAlignUI();
+    if(typeof renderCanvaStudio==='function')renderCanvaStudio();
+  };
+})();
+</script>
+<style id="v96-frame-image-viewport">
+  #stage-canva .canva-frame-slot { overflow:hidden !important; }
+  #stage-canva .canva-photo-inner {
+    position:relative !important; overflow:hidden !important;
+    touch-action:none !important; user-select:none !important; -webkit-user-select:none !important;
+    background:#fff;
+  }
+  #stage-canva .canva-photo-inner img {
+    display:block !important; pointer-events:none !important;
+    object-fit:contain; object-position:center center;
+    will-change:transform;
   }
 </style>
 
