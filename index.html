@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DigiHub — Photo &amp; PDF Editor PRO v8.0</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v9.16</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -1079,7 +1079,7 @@
     .canva-photo-inner img {
       width: 100%;
       height: 100%;
-      object-fit: contain;
+      object-fit: cover;
       pointer-events: none;
       display: block;
     }
@@ -1650,7 +1650,7 @@
 
 <style id="canva-photo-manipulation-fix">
   .canva-photo-inner { position:relative !important; overflow:hidden !important; touch-action:none !important; user-select:none !important; }
-  .canva-photo-inner img { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; max-width:none !important; pointer-events:none !important; will-change:transform; }
+  .canva-photo-inner img { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; max-width:100% !important; max-height:100% !important; object-fit:contain; pointer-events:none !important; will-change:transform; }
   .canva-frame-slot { touch-action:none !important; }
 </style>
 
@@ -2170,7 +2170,7 @@
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end;">
                 <div class="field-box">
                   <label>Target Count</label>
-                  <input type="number" id="canva-target-count" min="1" value="8" onchange="setCanvaFrameCount(this.value)">
+                  <input type="number" id="canva-target-count" min="0" value="0" placeholder="0 = AUTO" onchange="setCanvaFrameCount(this.value)">
                 </div>
                 <button class="action-btn btn-glow-purple" onclick="addCanvaFrame()">+ 1 PHOTO FRAME</button>
               </div>
@@ -3235,7 +3235,7 @@
 
         if (f.img) {
           // Draw the full source image using the same per-frame fit/zoom/pan as the editor.
-          const mode = f.fitMode || canvaPhotoFitMode || 'contain';
+          const mode = f.fitMode || canvaPhotoFitMode || 'cover';
           const ratio = (mode === 'contain')
             ? Math.min(dw / f.img.width, dh / f.img.height)
             : Math.max(dw / f.img.width, dh / f.img.height);
@@ -6088,7 +6088,7 @@
     const _v68RenderCanvaStudio = renderCanvaStudio;
     renderCanvaStudio = function() {
       _v68RenderCanvaStudio();
-      const objFit = (canvaPhotoFitMode || 'contain') === 'cover' ? 'cover' : 'contain';
+      const objFit = canvaPhotoFitMode === 'contain' ? 'contain' : 'cover';
       document.querySelectorAll('#stage-canva .canva-photo-inner img').forEach(img => {
         img.style.objectFit = objFit;
       });
@@ -7761,7 +7761,7 @@
           if (f.img) {
             const im = document.createElement('img');
             im.src = f.img.src;
-            im.style.objectFit = (canvaPhotoFitMode || 'contain') === 'cover' ? 'cover' : 'contain';
+            im.style.objectFit = canvaPhotoFitMode === 'contain' ? 'contain' : 'cover';
             inner.appendChild(im);
           } else {
             const ph = document.createElement('div');
@@ -8609,19 +8609,24 @@
 </script>
 
 
-<style id="v89-full-fit-fix">
-  .canva-photo-inner img {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-    display: block !important;
+<!-- ========================================================================= -->
+<!-- v9.15 CLEAN UNIFIED ENGINE:                                               -->
+<!-- 1) Single-pass renderCanvaStudio (eliminates duplicate drop/click bugs)   -->
+<!-- 2) Full Cross-Page & Same-Page Drag-and-Drop Swap/Transfer (Desktop+Touch)-->
+<!-- 3) Per-Photo / Multi-Select / Page / Range / All Side Align & FIT/UNFIT   -->
+<!-- 4) Unified Prev/Next, 1P/Stack, Undo/Redo, PDF+Image Upload, WYSIWYG PDF  -->
+<!-- ========================================================================= -->
+<style id="v915-unified-styles">
+  #canva-page-nav-bar, #canva-undo-btn, #v912-top-fit-bar {
+    display: none !important;
   }
   .canva-paper-canvas,
   #canva-paper-canvas,
   #canva-multi-pages-stack .canva-paper-canvas {
-    width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
+    overflow: hidden !important;
+    position: relative !important;
   }
   .paper-sheet-frame.free-workspace-mode,
   .paper-sheet-frame {
@@ -8631,11 +8636,6 @@
   #stage-canva {
     width: 100% !important;
   }
-</style>
-
-
-<style id="v89-grid-fit-and-polish">
-  /* Ensure background grid lines always fill 100% of the active paper canvas on Desktop & Mobile */
   .canva-paper-canvas .canva-grid-lines {
     position: absolute !important;
     inset: 0 !important;
@@ -8643,15 +8643,264 @@
     height: 100% !important;
     box-sizing: border-box !important;
     pointer-events: none !important;
+    z-index: 1 !important;
+    clip-path: none !important;
+    overflow: hidden !important;
+  }
+  .canva-frame-slot {
+    touch-action: none !important;
+    transition: outline 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+  }
+  .canva-frame-slot.active-target {
+    outline: 2.5px solid #0284c7 !important;
+    outline-offset: -1px !important;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.35) !important;
+    z-index: 25 !important;
+  }
+  .canva-frame-slot.v915-multi-selected {
+    outline: 3px solid #10b981 !important;
+    outline-offset: -1px !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.45) !important;
+    z-index: 26 !important;
+  }
+  .canva-frame-slot.v915-drop-target {
+    outline: 4px dashed #f59e0b !important;
+    outline-offset: -2px !important;
+    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.45) !important;
+    z-index: 50 !important;
+  }
+  .canva-photo-inner {
+    position: relative !important;
+    overflow: hidden !important;
+    touch-action: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+  }
+  .canva-frame-slot.v915-mode-swap {
+    cursor: grab !important;
+  }
+  .canva-frame-slot.v915-mode-swap:active {
+    cursor: grabbing !important;
+  }
+  .canva-frame-slot.v915-mode-pan .canva-photo-inner {
+    cursor: move !important;
+  }
+  #stage-canva .canva-photo-inner img {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    pointer-events: none !important;
+    will-change: transform, object-fit, object-position;
+  }
+  .v915-pill-btn {
+    position: absolute;
+    bottom: 3px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.85);
+    border-radius: 6px;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 6px;
+    cursor: pointer;
+    z-index: 30;
+    line-height: 1.25;
+  }
+  .v915-fit-btn { left: 3px; }
+  .v915-fit-btn.is-cover { color: #fde047; border-color: rgba(253, 224, 71, 0.9); }
+  .v915-rst-btn { right: 3px; color: #4ade80; border-color: rgba(74, 222, 128, 0.85); }
+  .v915-sel-tick {
+    position: absolute;
+    top: 3px;
+    left: 28px;
+    background: #10b981;
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 28;
+  }
+  #v915-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 4px 0 6px 0;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    font-size: 11px;
+    color: #f8fafc;
+    font-weight: 700;
+    width: min(98%, 760px);
+  }
+  body.light-theme #v915-toolbar {
+    background: rgba(241, 245, 249, 0.96);
+    border-color: rgba(2, 132, 199, 0.45);
+    color: #0f172a;
+  }
+  .v915-bar-btn {
+    border: 1px solid rgba(56, 189, 248, 0.6);
+    background: rgba(2, 132, 199, 0.22);
+    color: #e0f2fe;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  body.light-theme .v915-bar-btn {
+    background: #ffffff;
+    color: #0369a1;
+    border-color: #0284c7;
+  }
+  .v915-bar-btn.active {
+    background: #10b981 !important;
+    border-color: #34d399 !important;
+    color: #ffffff !important;
+  }
+  .v915-bar-btn.active-amber {
+    background: #f59e0b !important;
+    border-color: #fbbf24 !important;
+    color: #0f172a !important;
+  }
+  .v93-photo-ctrl-box {
+    border: 1.5px solid rgba(14, 165, 233, 0.45) !important;
+    background: rgba(148, 163, 184, 0.08) !important;
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .v93-scope-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+  .v93-action-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .v93-nudge-pad {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+  }
+  .v93-white-btn {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #cbd5e1 !important;
+    font-weight: 800 !important;
+    padding: 7px 6px !important;
+    font-size: 0.74rem !important;
+  }
+  .v93-white-btn.is-active {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45) !important;
+  }
+  .v93-white-btn.is-active-green {
+    background: #10b981 !important;
+    color: #ffffff !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.45) !important;
+  }
+  .v93-range-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .v93-range-inputs input {
+    min-height: 36px !important;
+    padding: 6px 10px !important;
+    font-size: 0.8rem !important;
+  }
+  .v915-touch-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 400;
+    width: 84px;
+    height: 100px;
+    border-radius: 10px;
+    border: 2.5px solid #f59e0b;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+    background: #0f172a;
+    opacity: 0.88;
+    display: none;
+    transform: translate(-50%, -50%);
+  }
+  .v915-touch-ghost img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .v915-zoom-pill {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    color: #f8fafc;
+    border: 1.5px solid rgba(56, 189, 248, 0.7);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    z-index: 320;
+    pointer-events: none;
+    display: none;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   }
 </style>
 
-<script id="v89-sync-grid-and-tab-fix">
+<div class="v915-touch-ghost" id="v915-touch-ghost"><img id="v915-touch-ghost-img" alt="" /></div>
+<div class="v915-zoom-pill" id="v915-zoom-pill">Zoom: 100%</div>
+
+<script id="v915-unified-engine">
 (function() {
   const PAPER_STORAGE_KEY = 'digihub_custom_papers_v1';
   const SYNC_URL_KEY = 'digihub_sync_endpoint_v1';
 
-  // 1. Load & save custom papers in localStorage
+  window.v915DragMode = 'swap';        // 'swap' (default) | 'pan'
+  window.v915MultiSelectMode = false;
+  window.v915SelectedIds = new Set();
+  let v93Scope = 'selected';           // 'selected' | 'page' | 'range' | 'all'
+  let pillTimer = null;
+
+  function showToastPill(text) {
+    const p = document.getElementById('v915-zoom-pill');
+    if (!p) return;
+    p.textContent = text;
+    p.style.display = 'block';
+    clearTimeout(pillTimer);
+    pillTimer = setTimeout(() => { p.style.display = 'none'; }, 1800);
+  }
+
+  function ensureFrameState(f) {
+    if (!f) return;
+    if (f.fitMode !== 'contain' && f.fitMode !== 'cover') {
+      f.fitMode = (typeof canvaPhotoFitMode !== 'undefined' && canvaPhotoFitMode === 'cover') ? 'cover' : 'contain';
+    }
+    if (!['left', 'center', 'right'].includes(f.posX)) f.posX = 'center';
+    if (!['top', 'center', 'bottom'].includes(f.posY)) f.posY = 'center';
+    if (typeof f.zoom !== 'number' || !isFinite(f.zoom) || f.zoom <= 0) f.zoom = 1;
+    if (typeof f.panXMm !== 'number' || !isFinite(f.panXMm)) f.panXMm = 0;
+    if (typeof f.panYMm !== 'number' || !isFinite(f.panYMm)) f.panYMm = 0;
+  }
+
+  // --- 1. Custom Paper Persistence & Cloud Sync ---
   function loadPersistedPapers() {
     try {
       const saved = JSON.parse(localStorage.getItem(PAPER_STORAGE_KEY) || '{}');
@@ -8678,9 +8927,7 @@
       if (typeof paperCatalog === 'undefined') return;
       const customOnly = {};
       Object.keys(paperCatalog).forEach((k) => {
-        if (!['a4', 'a3', 'a6', 'letter'].includes(k)) {
-          customOnly[k] = paperCatalog[k];
-        }
+        if (!['a4', 'a3', 'a6', 'letter'].includes(k)) customOnly[k] = paperCatalog[k];
       });
       localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify(customOnly));
     } catch (e) {}
@@ -8700,9 +8947,8 @@
   };
 
   function collectSyncBundle() {
-    let presets = {};
+    let presets = {}, papers = {};
     try { presets = JSON.parse(localStorage.getItem('digihub_canva_presets_v1') || '{}'); } catch (e) {}
-    let papers = {};
     try { papers = JSON.parse(localStorage.getItem(PAPER_STORAGE_KEY) || '{}'); } catch (e) {}
     return {
       updatedAt: new Date().toISOString(),
@@ -8711,7 +8957,7 @@
       canvaPaperMm: (typeof canvaPaperMm !== 'undefined') ? canvaPaperMm : null,
       canvaAlignH: (typeof canvaAlignH !== 'undefined') ? canvaAlignH : 'left',
       canvaAlignV: (typeof canvaAlignV !== 'undefined') ? canvaAlignV : 'top',
-      canvaPhotoFitMode: (typeof canvaPhotoFitMode !== 'undefined') ? canvaPhotoFitMode : 'cover'
+      canvaPhotoFitMode: (typeof canvaPhotoFitMode !== 'undefined') ? canvaPhotoFitMode : 'contain'
     };
   }
 
@@ -8771,10 +9017,10 @@
     setUrl: (u) => localStorage.setItem(SYNC_URL_KEY, (u || '').trim())
   };
 
-  // 2. Keep tab headers/workspaces distinct without modifying visual UI
-  const _origSelectTabV89 = window.selectTab;
+  // Distinct tab headers
+  const _origSelectTabV915 = window.selectTab;
   window.selectTab = function(tabKey, btnEl) {
-    if (typeof _origSelectTabV89 === 'function') _origSelectTabV89(tabKey, btnEl);
+    if (typeof _origSelectTabV915 === 'function') _origSelectTabV915(tabKey, btnEl);
     const hdr = document.getElementById('sheet-paper-name');
     if (hdr) {
       if (tabKey === 'ocr') hdr.innerText = 'OCR Workspace — Text & Word Tap';
@@ -8787,228 +9033,223 @@
     }
   };
 
-  // 3. Fix background grid lines to always match the EXACT rendered page size on desktop & mobile
-  function syncGridLayersToPaper() {
-    if (typeof getCanvaUnitMetrics !== 'function' || typeof canvaPaperMm === 'undefined') return;
-    const m = getCanvaUnitMetrics();
-    const showGrid = (typeof studioSwitches !== 'undefined') && studioSwitches.gridLineEnabled && m.gridVal > 0;
-    const canvases = document.querySelectorAll('#stage-canva .canva-paper-canvas');
-    canvases.forEach((canvasEl) => {
-      const w = canvasEl.clientWidth || parseFloat(canvasEl.style.width) || 0;
-      const h = canvasEl.clientHeight || parseFloat(canvasEl.style.height) || 0;
-      let gl = canvasEl.querySelector('.canva-grid-lines');
-      if (!gl) {
-        gl = document.createElement('div');
-        gl.className = 'canva-grid-lines';
-        canvasEl.insertBefore(gl, canvasEl.firstChild);
-      }
-      if (!showGrid || w <= 0 || h <= 0) {
-        gl.style.display = 'none';
-        return;
-      }
-      const scale = w / Math.max(1, canvaPaperMm.w);
-      const stepPx = Math.max(8, Math.round(m.gapMm * scale));
-      gl.style.display = 'block';
-      gl.style.width = '100%';
-      gl.style.height = '100%';
-      gl.style.backgroundImage =
-        'linear-gradient(to right, rgba(2, 132, 199, 0.28) 1px, transparent 1px), ' +
-        'linear-gradient(to bottom, rgba(2, 132, 199, 0.28) 1px, transparent 1px)';
-      gl.style.backgroundSize = stepPx + 'px ' + stepPx + 'px';
-      gl.style.backgroundPosition = '0 0';
-    });
+  // --- 2. Unified History (Undo / Redo preserving all per-frame settings) ---
+  function cloneFramesForHistory() {
+    return {
+      frames: canvaFrames.map(f => {
+        ensureFrameState(f);
+        return {
+          id: f.id, wMm: f.wMm, hMm: f.hMm, xMm: f.xMm, yMm: f.yMm,
+          rawImg: f.rawImg, img: f.img, label: f.label,
+          fitMode: f.fitMode, posX: f.posX, posY: f.posY,
+          panXMm: f.panXMm, panYMm: f.panYMm, zoom: f.zoom
+        };
+      }),
+      canvaAlignH, canvaAlignV, canvaOffsetXMm, canvaOffsetYMm,
+      overrides: JSON.parse(JSON.stringify(window.canvaPageAlignOverrides || {})),
+      selectedCanvaFrameId
+    };
   }
 
-  // 4. Photo Fit / Unfit / Free Move & Custom Size controls
-  window.canvaFrameMode = window.canvaFrameMode || 'fit';
-  window.setCanvaFrameMode = function(mode) {
-    window.canvaFrameMode = mode;
-    if (typeof canvaPhotoFitMode !== 'undefined') {
-      canvaPhotoFitMode = (mode === 'fit') ? 'contain' : 'cover';
+  function restoreHistoryState(snap) {
+    if (!snap) return;
+    if (Array.isArray(snap)) {
+      canvaFrames = snap;
+    } else if (Array.isArray(snap.frames)) {
+      canvaFrames = snap.frames;
+      if (snap.canvaAlignH) canvaAlignH = snap.canvaAlignH;
+      if (snap.canvaAlignV) canvaAlignV = snap.canvaAlignV;
+      if (typeof snap.canvaOffsetXMm === 'number') canvaOffsetXMm = snap.canvaOffsetXMm;
+      if (typeof snap.canvaOffsetYMm === 'number') canvaOffsetYMm = snap.canvaOffsetYMm;
+      if (snap.overrides) window.canvaPageAlignOverrides = snap.overrides;
+      if (snap.selectedCanvaFrameId) selectedCanvaFrameId = snap.selectedCanvaFrameId;
+      if (typeof updateV68AlignButtons === 'function') updateV68AlignButtons();
+      if (typeof window.v80SyncSelectedPageUI === 'function') window.v80SyncSelectedPageUI();
     }
-    if (typeof renderCanvaStudio === 'function') renderCanvaStudio();
+    applyCanvaGridAndAlign();
+    if (typeof updateV73UndoRedoButtons === 'function') updateV73UndoRedoButtons();
+  }
+
+  window.pushCanvaUndoState = function() {
+    if (typeof canvaUndoStack === 'undefined') window.canvaUndoStack = [];
+    canvaUndoStack.push(cloneFramesForHistory());
+    if (canvaUndoStack.length > 60) canvaUndoStack.shift();
+    window.canvaRedoStack = [];
+    if (typeof updateV73UndoRedoButtons === 'function') updateV73UndoRedoButtons();
   };
 
-  window.nudgeSelectedCanvaPhoto = function(dxMm, dyMm) {
-    if (typeof canvaFrames === 'undefined' || !canvaFrames.length) return;
-    if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
-    const f = canvaFrames.find(x => x.id === selectedCanvaFrameId) || canvaFrames[0];
-    if (!f) return;
-    f.panXMm = (f.panXMm || 0) + dxMm;
-    f.panYMm = (f.panYMm || 0) + dyMm;
-    if (typeof renderCanvaStudio === 'function') renderCanvaStudio();
+  window.v73Undo = function() {
+    if (!canvaUndoStack || !canvaUndoStack.length) {
+      const s = document.getElementById('status-msg');
+      if (s) s.innerText = 'പിറകിലേക്ക് പോകാൻ മാറ്റങ്ങൾ ഒന്നും ഇല്ല.';
+      return;
+    }
+    window.canvaRedoStack = window.canvaRedoStack || [];
+    window.canvaRedoStack.push(cloneFramesForHistory());
+    restoreHistoryState(canvaUndoStack.pop());
+    const s = document.getElementById('status-msg');
+    if (s) s.innerText = '↩ Undo ചെയ്തു';
   };
 
-  window.setSelectedCanvaPhotoSize = function(wMm, hMm) {
-    if (typeof canvaFrames === 'undefined' || !canvaFrames.length) return;
-    if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
-    const f = canvaFrames.find(x => x.id === selectedCanvaFrameId) || canvaFrames[0];
-    if (!f) return;
-    if (wMm > 0) f.wMm = wMm;
-    if (hMm > 0) f.hMm = hMm;
-    if (typeof renderCanvaStudio === 'function') renderCanvaStudio();
+  window.v73Redo = function() {
+    if (!window.canvaRedoStack || !window.canvaRedoStack.length) {
+      const s = document.getElementById('status-msg');
+      if (s) s.innerText = 'മുന്നോട്ട് പോകാൻ മാറ്റങ്ങൾ ഒന്നും ഇല്ല.';
+      return;
+    }
+    canvaUndoStack.push(cloneFramesForHistory());
+    restoreHistoryState(window.canvaRedoStack.pop());
+    const s = document.getElementById('status-msg');
+    if (s) s.innerText = '↪ Redo ചെയ്തു';
   };
 
-  const _origRenderCanvaV89 = window.renderCanvaStudio;
-  window.renderCanvaStudio = function() {
-    if (typeof _origRenderCanvaV89 === 'function') _origRenderCanvaV89();
-    syncGridLayersToPaper();
-    const slots = document.querySelectorAll('#stage-canva .canva-frame-slot');
-    slots.forEach((slot) => {
-      const gIdx = parseInt(slot.dataset.globalIdx || '-1', 10);
-      const f = (gIdx >= 0 && canvaFrames[gIdx]) ? canvaFrames[gIdx] : null;
-      const img = slot.querySelector('.canva-photo-inner img');
-      if (!img || !f) return;
-      if (window.canvaFrameMode === 'fit') {
-        img.style.objectFit = 'contain';
-        img.style.transform = 'translate(' + (f.panXMm || 0) + 'px, ' + (f.panYMm || 0) + 'px)';
-      } else if (window.canvaFrameMode === 'unfit') {
-        img.style.objectFit = 'cover';
-        img.style.transform = 'translate(' + (f.panXMm || 0) + 'px, ' + (f.panYMm || 0) + 'px)';
-      } else {
-        slot.style.overflow = 'visible';
-        img.style.objectFit = 'contain';
-        img.style.transform = 'translate(' + ((f.panXMm || 0) * 2) + 'px, ' + ((f.panYMm || 0) * 2) + 'px)';
-      }
+  // --- 3. Bidirectional Photo Swap / Transfer ---
+  window.swapCanvaFrames = function(idxA, idxB) {
+    if (idxA === null || idxB === null || idxA === idxB) return;
+    if (!canvaFrames[idxA] || !canvaFrames[idxB]) return;
+    window.pushCanvaUndoState();
+
+    const a = canvaFrames[idxA];
+    const b = canvaFrames[idxB];
+    ensureFrameState(a);
+    ensureFrameState(b);
+
+    ['img', 'rawImg', 'fitMode', 'posX', 'posY', 'panXMm', 'panYMm', 'zoom'].forEach(k => {
+      const tmp = a[k];
+      a[k] = b[k];
+      b[k] = tmp;
     });
+
+    selectedCanvaFrameId = b.id;
+    window.v915SelectedIds.clear();
+    window.v915SelectedIds.add(b.id);
+    window.renderCanvaStudio();
+    const s = document.getElementById('status-msg');
+    if (s) s.innerText = `🔀 ഫോട്ടോ #${idxA + 1} ⇄ #${idxB + 1} ട്രാൻസ്ഫർ / സ്വാപ്പ് ചെയ്തു!`;
+    showToastPill(`🔀 Swapped #${idxA + 1} ⇄ #${idxB + 1}`);
   };
 
-  window.addEventListener('resize', () => {
-    syncGridLayersToPaper();
-  });
+  // --- 4. Unified Upload Handler (Images + Multi-Page PDFs, preserves Target Count) ---
+  window.handleCanvaFrameUpload = async function(fileList) {
+    if (!fileList || !fileList.length) return;
+    const files = Array.from(fileList);
+    const collectedImgs = [];
 
-  window.addEventListener('DOMContentLoaded', () => {
-    loadPersistedPapers();
-    pullSyncBundle(false);
-    setTimeout(syncGridLayersToPaper, 150);
-  });
-})();
-</script>
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = 'ഫോട്ടോകൾ / PDF ലോഡ് ചെയ്യുന്നു...';
 
-<!-- ========================================================================= -->
-<!-- v9.3 PATCH:                                                               -->
-<!-- 1) Clean White Scope/Align Buttons (active only gets clear highlight)      -->
-<!--    No "Selected" label; manual Page # / Range & Photo # / Range input     -->
-<!-- 2) Per-Photo Edge Snap (Left/Center/Right, Top/Middle/Bottom) +           -->
-<!--    Book Spread (1->RIGHT, 2->LEFT)                                        -->
-<!-- 3) Ghost Full-Size Overlay while holding/dragging photo + Mobile Pinch Zoom -->
-<!--    + Desktop Ctrl/Cmd + (+/-/0) & Wheel Zoom + Keyboard Arrow Nudge       -->
-<!-- 4) Paper Sheet Preset / Custom / W-H / Unit updates + Full-Page Grid Lines -->
-<!-- ========================================================================= -->
-<style id="v93-canva-controls-styles">
-  .canva-grid-lines {
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    pointer-events: none !important;
-    z-index: 1 !important;
-    clip-path: none !important;
-    overflow: hidden !important;
-  }
-  .canva-frame-slot {
-    touch-action: none !important;
-  }
-  .canva-frame-slot.active-target {
-    outline: 2.5px solid #0284c7 !important;
-    outline-offset: -1px !important;
-    z-index: 25 !important;
-  }
-  .v93-photo-ctrl-box {
-    border: 1.5px solid rgba(14, 165, 233, 0.45) !important;
-    background: rgba(148, 163, 184, 0.08) !important;
-    border-radius: 14px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .v93-scope-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-  }
-  .v93-action-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-  }
-  .v93-nudge-pad {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 5px;
-  }
-  .v93-white-btn {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border: 1.5px solid #cbd5e1 !important;
-    font-weight: 800 !important;
-  }
-  .v93-white-btn.is-active {
-    background: #0284c7 !important;
-    color: #ffffff !important;
-    border-color: #38bdf8 !important;
-    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45) !important;
-  }
-  .v93-white-btn.is-active-green {
-    background: #10b981 !important;
-    color: #ffffff !important;
-    border-color: #34d399 !important;
-    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.45) !important;
-  }
-  .v93-range-inputs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .v93-range-inputs input {
-    min-height: 36px !important;
-    padding: 6px 10px !important;
-    font-size: 0.8rem !important;
-  }
-  .v93-ghost-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(2, 6, 23, 0.62);
-    backdrop-filter: blur(3px);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 280;
-    pointer-events: none;
-  }
-  .v93-ghost-overlay.show {
-    display: flex;
-  }
-  .v93-ghost-overlay img {
-    max-width: 82vw;
-    max-height: 78vh;
-    border-radius: 14px;
-    border: 2px solid rgba(255, 255, 255, 0.45);
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
-    opacity: 0.72;
-    object-fit: contain;
-  }
-</style>
+    for (const file of files) {
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        try {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const vp = page.getViewport({ scale: 2.2 });
+            const c = document.createElement('canvas');
+            c.width = vp.width;
+            c.height = vp.height;
+            await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            const img = await new Promise((resolve) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.src = c.toDataURL('image/png');
+            });
+            collectedImgs.push(img);
+          }
+        } catch (err) {
+          alert('PDF ലോഡ് ചെയ്യുന്നതിൽ പിശക്: ' + err.message);
+        }
+      } else if (file.type.startsWith('image/')) {
+        const img = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const im = new Image();
+            im.onload = () => resolve(im);
+            im.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+        collectedImgs.push(img);
+      }
+    }
 
-<div class="v93-ghost-overlay" id="v93-ghost-overlay">
-  <img id="v93-ghost-img" alt="Full Photo Preview" />
-</div>
+    if (!collectedImgs.length) return;
+    window.pushCanvaUndoState();
+    canvaBackupFrames = [];
 
-<script id="v93-canva-controls-patch">
-(function() {
-  let v93Scope = 'page'; // 'page' | 'range' | 'all'
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
+    const defaultFit = (typeof canvaPhotoFitMode !== 'undefined' && canvaPhotoFitMode === 'cover') ? 'cover' : 'contain';
 
-  function ensureFrameProps(f) {
-    if (!f) return;
-    if (typeof f.fitMode === 'undefined') f.fitMode = (typeof canvaPhotoFitMode !== 'undefined' ? canvaPhotoFitMode : 'cover');
-    if (typeof f.panXMm === 'undefined') f.panXMm = 0;
-    if (typeof f.panYMm === 'undefined') f.panYMm = 0;
-    if (typeof f.zoom === 'undefined') f.zoom = 1;
-    if (typeof f.posX === 'undefined') f.posX = 'center';
-    if (typeof f.posY === 'undefined') f.posY = 'center';
-  }
+    if (collectedImgs.length === 1) {
+      const rawImg = collectedImgs[0];
+      canvaRawSharedImg = rawImg;
+      if (!canvaFrames.length) {
+        for (let i = 0; i < perPage; i++) {
+          canvaFrames.push({
+            id: 'frame_' + Date.now() + '_' + i,
+            wMm: m.photoWMm, hMm: m.photoHMm, xMm: 0, yMm: 0,
+            rawImg, img: rawImg,
+            fitMode: defaultFit, posX: 'center', posY: 'center', panXMm: 0, panYMm: 0, zoom: 1,
+            label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+          });
+        }
+      } else {
+        canvaFrames.forEach(f => {
+          f.rawImg = rawImg;
+          f.img = rawImg;
+          ensureFrameState(f);
+        });
+      }
+      selectedCanvaFrameId = canvaFrames[0]?.id || null;
+    } else {
+      canvaRawSharedImg = collectedImgs[0];
+      canvaFrames = collectedImgs.map((rawImg, idx) => ({
+        id: 'frame_' + Date.now() + '_' + idx,
+        wMm: m.photoWMm, hMm: m.photoHMm, xMm: 0, yMm: 0,
+        rawImg, img: rawImg,
+        fitMode: defaultFit, posX: 'center', posY: 'center', panXMm: 0, panYMm: 0, zoom: 1,
+        label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+      }));
+      selectedCanvaFrameId = canvaFrames[0]?.id || null;
+    }
 
+    window.v915SelectedIds.clear();
+    if (selectedCanvaFrameId) window.v915SelectedIds.add(selectedCanvaFrameId);
+    window.canvaCurrentPage = 1;
+    canvaActivePageView = 1;
+
+    if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
+      applyPassportStudioPipeline();
+    } else {
+      applyCanvaGridAndAlign();
+    }
+
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+    if (st) {
+      st.innerText = `✅ ആകെ ${canvaFrames.length} ഫോട്ടോകൾ ${totalPages} പേജുകളിലായി ക്രമീകരിച്ചു (${perPage}/പേജ്)`;
+    }
+  };
+
+  // --- 5. Unified Page Navigation ---
+  window.canvaGoPrevPage = function() { window.v75StepPage(-1); };
+  window.canvaGoNextPage = function() { window.v75StepPage(1); };
+  window.v75StepPage = function(delta) {
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+    window.canvaCurrentPage = Math.min(totalPages, Math.max(1, (window.canvaCurrentPage || 1) + delta));
+    canvaActivePageView = window.canvaCurrentPage;
+    window.renderCanvaStudio();
+  };
+  window.setCanvaViewMode = function(mode) {
+    window.canvaViewMode = (mode === 'stack') ? 'stack' : 'single';
+    canvaShowAllPages = (window.canvaViewMode === 'stack');
+    window.renderCanvaStudio();
+  };
+
+  // --- 6. Scope & Target Selection Helpers ---
   function parseManualRange(str, maxLen) {
     const out = new Set();
     if (!str || !str.trim()) return [];
@@ -9034,20 +9275,27 @@
 
   function getTargetIndices() {
     if (!Array.isArray(canvaFrames) || !canvaFrames.length) return [];
-    const m = (typeof getCanvaUnitMetrics === 'function') ? getCanvaUnitMetrics() : { maxFit: 8 };
-    const perPage = (typeof getTargetPerPageCount === 'function') ? getTargetPerPageCount(m) : Math.max(1, m.maxFit || 1);
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
     const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
 
-    if (v93Scope === 'all') {
-      return canvaFrames.map((_, i) => i);
+    if (v93Scope === 'all') return canvaFrames.map((_, i) => i);
+
+    if (v93Scope === 'selected') {
+      const idxs = [];
+      canvaFrames.forEach((f, i) => {
+        if (window.v915SelectedIds.has(f.id)) idxs.push(i);
+      });
+      if (idxs.length > 0) return idxs;
+      const singleIdx = canvaFrames.findIndex(f => f.id === selectedCanvaFrameId);
+      return singleIdx >= 0 ? [singleIdx] : [0];
     }
+
     if (v93Scope === 'range') {
       const photoStr = (document.getElementById('v93-photo-range')?.value || '').trim();
       const pageStr = (document.getElementById('v93-page-range')?.value || '').trim();
       const result = new Set();
-      if (photoStr) {
-        parseManualRange(photoStr, canvaFrames.length).forEach(i => result.add(i));
-      }
+      if (photoStr) parseManualRange(photoStr, canvaFrames.length).forEach(i => result.add(i));
       if (pageStr) {
         parseManualRange(pageStr, totalPages).forEach(pIdx => {
           const start = pIdx * perPage;
@@ -9057,7 +9305,8 @@
       }
       if (result.size > 0) return Array.from(result).sort((a, b) => a - b);
     }
-    // Default 'page' (current/active page)
+
+    // 'page' (Active Page)
     const curPage = Math.max(1, window.canvaCurrentPage || 1);
     const start = (curPage - 1) * perPage;
     const end = Math.min(canvaFrames.length, start + perPage);
@@ -9066,6 +9315,7 @@
     return idxs;
   }
 
+  // --- 7. Section 2B Controls ---
   function injectV93Controls() {
     const toolsCanva = document.getElementById('tools-canva');
     if (!toolsCanva || document.getElementById('v93-photo-ctrl-box')) return;
@@ -9074,11 +9324,16 @@
     box.id = 'v93-photo-ctrl-box';
     box.className = 'custom-paper-box v93-photo-ctrl-box';
     box.innerHTML = `
-      <div style="font-size:0.76rem; font-weight:900; color:#38bdf8;">2B. PHOTO FIT / ALIGN &amp; MANUAL PAGE/PHOTO #</div>
+      <div style="font-size:0.76rem; font-weight:900; color:#38bdf8;">2B. PHOTO FIT / SIDE ALIGN &amp; TARGET SCOPE</div>
       <div class="v93-scope-row">
-        <button type="button" class="mini-btn v93-white-btn is-active" id="v93-sc-page" onclick="window.v93SetScope('page')">Active Page</button>
+        <button type="button" class="mini-btn v93-white-btn is-active" id="v93-sc-selected" onclick="window.v93SetScope('selected')">Selected</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-sc-page" onclick="window.v93SetScope('page')">Active Pg</button>
         <button type="button" class="mini-btn v93-white-btn" id="v93-sc-range" onclick="window.v93SetScope('range')">Type #</button>
-        <button type="button" class="mini-btn v93-white-btn" id="v93-sc-all" onclick="window.v93SetScope('all')">All Pages</button>
+        <button type="button" class="mini-btn v93-white-btn" id="v93-sc-all" onclick="window.v93SetScope('all')">All Pgs</button>
+      </div>
+
+      <div id="v93-selected-info" style="font-size:0.7rem; font-weight:700; color:#38bdf8;">
+        Click a photo (or 📌 Multi: ON) to align selected photos to Left / Right / Top / Bottom.
       </div>
 
       <div class="v93-range-inputs" id="v93-range-box" style="display:none;">
@@ -9087,8 +9342,8 @@
           <input type="text" id="v93-page-range" placeholder="1 or 1-3" />
         </div>
         <div class="field-box">
-          <label>Photo # (e.g. 1, 1-18)</label>
-          <input type="text" id="v93-photo-range" placeholder="1 or 1-18" />
+          <label>Photo # (e.g. 1,3,5)</label>
+          <input type="text" id="v93-photo-range" placeholder="1,3,5 or 1-8" />
         </div>
       </div>
 
@@ -9098,7 +9353,7 @@
         <button type="button" class="mini-btn v93-white-btn" onclick="window.v93ResetPhoto()">↺ RESET</button>
       </div>
 
-      <div style="font-size:0.68rem; font-weight:800; color:var(--text-muted); margin-top:2px;">PHOTO SIDE ALIGN:</div>
+      <div style="font-size:0.68rem; font-weight:800; color:var(--text-muted); margin-top:2px;">PHOTO SIDE ALIGN (INSIDE FRAME):</div>
       <div class="v93-action-row">
         <button type="button" class="mini-btn v93-white-btn" id="v93-ax-left" onclick="window.v93SetPhotoAlign('x','left')">⬅ LEFT</button>
         <button type="button" class="mini-btn v93-white-btn" id="v93-ax-center" onclick="window.v93SetPhotoAlign('x','center')">↔ CENTER</button>
@@ -9111,14 +9366,14 @@
       </div>
       <button type="button" class="mini-btn v93-white-btn" style="width:100%; padding:8px;" onclick="window.v93ApplyBookSpread()">📖 BOOK SPREAD (1→RIGHT, 2→LEFT)</button>
 
-      <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted);">Move &amp; Zoom (Touch Pinch / Ctrl + / - / 0 / Arrows):</div>
+      <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted);">Move &amp; Zoom (Pan Mode / Pinch / Ctrl + / - / Arrows):</div>
       <div class="v93-nudge-pad">
         <button type="button" class="mini-btn v93-white-btn" onclick="window.v93NudgePhoto(-2, 0)" title="Left">◄</button>
         <button type="button" class="mini-btn v93-white-btn" onclick="window.v93NudgePhoto(0, -2)" title="Up">▲</button>
         <button type="button" class="mini-btn v93-white-btn" onclick="window.v93NudgePhoto(0, 2)" title="Down">▼</button>
         <button type="button" class="mini-btn v93-white-btn" onclick="window.v93NudgePhoto(2, 0)" title="Right">►</button>
-        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93ZoomPhoto(0.15)" title="Zoom In (Ctrl +)">+</button>
-        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93ZoomPhoto(-0.15)" title="Zoom Out (Ctrl -)">-</button>
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93ZoomPhoto(0.15)" title="Zoom In">+</button>
+        <button type="button" class="mini-btn v93-white-btn" onclick="window.v93ZoomPhoto(-0.15)" title="Zoom Out">-</button>
       </div>
     `;
 
@@ -9132,18 +9387,34 @@
 
   window.v93SetScope = function(sc) {
     v93Scope = sc;
-    ['page', 'range', 'all'].forEach(k => {
+    ['selected', 'page', 'range', 'all'].forEach(k => {
       const b = document.getElementById('v93-sc-' + k);
       if (b) b.classList.toggle('is-active', k === sc);
     });
     const rBox = document.getElementById('v93-range-box');
     if (rBox) rBox.style.display = (sc === 'range') ? 'grid' : 'none';
+    window.v93SyncAlignUI();
   };
 
   window.v93SyncAlignUI = function() {
-    const found = canvaFrames.find(f => f.id === selectedCanvaFrameId) || canvaFrames[0];
+    const idxs = getTargetIndices();
+    const infoEl = document.getElementById('v93-selected-info');
+    if (infoEl) {
+      if (v93Scope === 'selected') {
+        const nums = idxs.map(i => '#' + (i + 1)).join(', ');
+        infoEl.textContent = nums ? `Selected: ${nums} (${idxs.length})` : 'Click any photo to select';
+      } else if (v93Scope === 'page') {
+        infoEl.textContent = `Target: Active Page (${idxs.length} photos)`;
+      } else if (v93Scope === 'range') {
+        infoEl.textContent = `Target: Custom # (${idxs.length} photos)`;
+      } else {
+        infoEl.textContent = `Target: All Pages (${canvaFrames.length} photos)`;
+      }
+    }
+
+    const found = canvaFrames.find(f => f.id === selectedCanvaFrameId) || canvaFrames[idxs[0]] || canvaFrames[0];
     if (!found) return;
-    ensureFrameProps(found);
+    ensureFrameState(found);
     ['left', 'center', 'right'].forEach(k => {
       const b = document.getElementById('v93-ax-' + k);
       if (b) b.classList.toggle('is-active-green', found.posX === k);
@@ -9155,74 +9426,79 @@
     const fc = document.getElementById('v93-fit-contain');
     const fv = document.getElementById('v93-fit-cover');
     if (fc) fc.classList.toggle('is-active', found.fitMode === 'contain');
-    if (fv) fv.classList.toggle('is-active', found.fitMode !== 'contain');
+    if (fv) fv.classList.toggle('is-active', found.fitMode === 'cover');
   };
 
   window.v93ApplyFit = function(mode) {
-    if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
+    const m = (mode === 'cover') ? 'cover' : 'contain';
+    window.pushCanvaUndoState();
     const idxs = getTargetIndices();
     idxs.forEach(i => {
       const f = canvaFrames[i];
       if (!f) return;
-      ensureFrameProps(f);
-      f.fitMode = mode;
+      ensureFrameState(f);
+      f.fitMode = m;
     });
     if (v93Scope === 'all') {
-      canvaPhotoFitMode = mode;
+      canvaPhotoFitMode = m;
       const gSel = document.getElementById('canva-photo-fit-mode');
-      if (gSel) gSel.value = mode;
+      if (gSel) gSel.value = m;
     }
-    window.v93SyncAlignUI();
-    renderCanvaStudio();
+    window.renderCanvaStudio();
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = `${m === 'contain' ? 'FIT' : 'UNFIT'} applied to ${idxs.length} photo(s)`;
   };
 
   window.v93SetPhotoAlign = function(axis, val) {
-    if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
+    window.pushCanvaUndoState();
     const idxs = getTargetIndices();
     idxs.forEach(i => {
       const f = canvaFrames[i];
       if (!f) return;
-      ensureFrameProps(f);
+      ensureFrameState(f);
       if (axis === 'x') { f.posX = val; f.panXMm = 0; }
       if (axis === 'y') { f.posY = val; f.panYMm = 0; }
     });
-    window.v93SyncAlignUI();
-    renderCanvaStudio();
+    window.renderCanvaStudio();
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = `Photo Align ${val.toUpperCase()} applied to ${idxs.length} photo(s)`;
   };
 
   window.v93ApplyBookSpread = function() {
-    if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
+    window.pushCanvaUndoState();
     const idxs = getTargetIndices();
     idxs.forEach((frameIdx, posInList) => {
       const f = canvaFrames[frameIdx];
       if (!f) return;
-      ensureFrameProps(f);
+      ensureFrameState(f);
       f.fitMode = 'contain';
       f.posX = (posInList % 2 === 0) ? 'right' : 'left';
       f.posY = 'center';
       f.panXMm = 0;
       f.panYMm = 0;
     });
-    window.v93SyncAlignUI();
-    renderCanvaStudio();
+    window.renderCanvaStudio();
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = `Book Spread applied to ${idxs.length} photo(s)`;
   };
 
   window.v93ResetPhoto = function() {
-    if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
+    window.pushCanvaUndoState();
     const idxs = getTargetIndices();
     idxs.forEach(i => {
       const f = canvaFrames[i];
       if (!f) return;
-      ensureFrameProps(f);
-      f.fitMode = 'cover';
+      ensureFrameState(f);
+      f.fitMode = 'contain';
       f.posX = 'center';
       f.posY = 'center';
       f.panXMm = 0;
       f.panYMm = 0;
       f.zoom = 1;
     });
-    window.v93SyncAlignUI();
-    renderCanvaStudio();
+    window.renderCanvaStudio();
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = `Reset ${idxs.length} photo(s)`;
   };
 
   window.v93NudgePhoto = function(dxMm, dyMm) {
@@ -9230,11 +9506,11 @@
     idxs.forEach(i => {
       const f = canvaFrames[i];
       if (!f) return;
-      ensureFrameProps(f);
+      ensureFrameState(f);
       f.panXMm = Math.round(((f.panXMm || 0) + dxMm) * 10) / 10;
       f.panYMm = Math.round(((f.panYMm || 0) + dyMm) * 10) / 10;
     });
-    renderCanvaStudio();
+    syncTransformsToDOM();
   };
 
   window.v93ZoomPhoto = function(delta) {
@@ -9242,473 +9518,109 @@
     idxs.forEach(i => {
       const f = canvaFrames[i];
       if (!f) return;
-      ensureFrameProps(f);
-      f.zoom = Math.max(0.4, Math.min(3.5, Math.round(((f.zoom || 1) + delta) * 100) / 100));
+      ensureFrameState(f);
+      f.zoom = Math.max(0.3, Math.min(5, Math.round(((f.zoom || 1) + delta) * 100) / 100));
     });
-    renderCanvaStudio();
+    syncTransformsToDOM();
+    const first = canvaFrames[idxs[0]];
+    if (first) showToastPill(`Zoom: ${Math.round(first.zoom * 100)}%`);
   };
 
-  // Desktop Ctrl/Cmd + (+ / - / 0) Zoom & Keyboard Arrows
-  document.addEventListener('keydown', (e) => {
-    if (currentTab !== 'canva') return;
-    if (e.ctrlKey || e.metaKey) {
-      if (e.key === '=' || e.key === '+') { e.preventDefault(); window.v93ZoomPhoto(0.15); return; }
-      if (e.key === '-') { e.preventDefault(); window.v93ZoomPhoto(-0.15); return; }
-      if (e.key === '0') { e.preventDefault(); window.v93ResetPhoto(); return; }
-    }
-    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    const step = e.shiftKey ? 5 : 1;
-    if (e.key === 'ArrowLeft') { e.preventDefault(); window.v93NudgePhoto(-step, 0); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); window.v93NudgePhoto(step, 0); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); window.v93NudgePhoto(0, -step); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); window.v93NudgePhoto(0, step); }
-  });
-
-  function showGhostOverlay(imgSrc) {
-    const ov = document.getElementById('v93-ghost-overlay');
-    const im = document.getElementById('v93-ghost-img');
-    if (!ov || !im || !imgSrc) return;
-    im.src = imgSrc;
-    ov.classList.add('show');
-  }
-  function hideGhostOverlay() {
-    const ov = document.getElementById('v93-ghost-overlay');
-    if (ov) ov.classList.remove('show');
-  }
-
-  function applyFullPageGridLines() {
-    const m = (typeof getCanvaUnitMetrics === 'function') ? getCanvaUnitMetrics() : { gridVal: 0, gapMm: 1 };
-    const showGrid = studioSwitches.gridLineEnabled && m.gridVal > 0;
-    document.querySelectorAll('.canva-paper-canvas').forEach(pageEl => {
-      let gl = pageEl.querySelector('.canva-grid-lines');
-      if (!gl) {
-        gl = document.createElement('div');
-        gl.className = 'canva-grid-lines';
-        pageEl.insertBefore(gl, pageEl.firstChild);
-      }
-      if (!showGrid) {
-        gl.style.display = 'none';
-        return;
-      }
-      const wPx = pageEl.offsetWidth || parseFloat(pageEl.style.width) || 400;
-      const scale = wPx / (canvaPaperMm.w || 152.4);
-      const stepPx = Math.max(8, Math.round(Math.max(1, m.gapMm) * scale));
-      gl.style.display = 'block';
-      gl.style.width = '100%';
-      gl.style.height = '100%';
-      gl.style.backgroundImage = `
-        linear-gradient(to right, rgba(2, 132, 199, 0.30) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(2, 132, 199, 0.30) 1px, transparent 1px)
-      `;
-      gl.style.backgroundSize = `${stepPx}px ${stepPx}px`;
-    });
-  }
-
-  function applyPerFrameFitAndPan() {
-    document.querySelectorAll('.canva-frame-slot[data-global-idx]').forEach(slot => {
-      const gIdx = parseInt(slot.dataset.globalIdx, 10);
-      const f = (!isNaN(gIdx) && canvaFrames[gIdx]) ? canvaFrames[gIdx] : null;
-      if (!f) return;
-      ensureFrameProps(f);
-      const inner = slot.querySelector('.canva-photo-inner');
-      const img = inner && inner.querySelector('img');
-      if (!inner) return;
-      if (img) {
-        img.style.objectFit = (f.fitMode === 'contain') ? 'contain' : 'cover';
-        img.style.objectPosition = 'center center';
-        img.style.transformOrigin = 'center center';
-        img.style.transform = `translate(${(f.panXMm || 0) * (parseFloat(inner.style.width) / Math.max(1, f.wMm))}px, ${(f.panYMm || 0) * (parseFloat(inner.style.height) / Math.max(1, f.hMm))}px) scale(${f.zoom || 1})`;
-      }
-      if (inner.dataset.photoGestureBound === '1') return;
-      inner.dataset.photoGestureBound = '1';
-      const pointers = new Map();
-      let startX = 0, startY = 0, startPanX = 0, startPanY = 0;
-      let pinchStartDistance = 0, pinchStartZoom = 1;
-      const selectFrame = () => {
-        selectedCanvaFrameId = f.id;
-        if (window.v93SyncAlignUI) window.v93SyncAlignUI();
-      };
-      const refresh = () => {
-        if (!img) return;
-        const sx = parseFloat(inner.style.width) / Math.max(1, f.wMm);
-        const sy = parseFloat(inner.style.height) / Math.max(1, f.hMm);
-        img.style.transform = `translate(${(f.panXMm || 0) * sx}px, ${(f.panYMm || 0) * sy}px) scale(${f.zoom || 1})`;
-      };
-      inner.addEventListener('pointerdown', e => {
-        if (!f.img) { selectFrame(); return; }
-        e.preventDefault(); e.stopPropagation();
-        selectFrame();
-        inner.setPointerCapture(e.pointerId);
-        pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
-        if (pointers.size === 1) {
-          startX=e.clientX; startY=e.clientY;
-          startPanX=Number(f.panXMm)||0; startPanY=Number(f.panYMm)||0;
-        } else if (pointers.size === 2) {
-          const pts=Array.from(pointers.values());
-          pinchStartDistance=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y)||1;
-          pinchStartZoom=Number(f.zoom)||1;
-        }
-      });
-      inner.addEventListener('pointermove', e => {
-        if (!pointers.has(e.pointerId)) return;
-        e.preventDefault();
-        pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
-        const sx = parseFloat(inner.style.width) / Math.max(1, f.wMm);
-        const sy = parseFloat(inner.style.height) / Math.max(1, f.hMm);
-        if (pointers.size >= 2) {
-          const pts=Array.from(pointers.values());
-          const dist=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y)||pinchStartDistance;
-          f.zoom=Math.max(0.25, Math.min(6, pinchStartZoom*(dist/pinchStartDistance)));
-        } else {
-          f.panXMm=startPanX+(e.clientX-startX)/Math.max(0.01,sx);
-          f.panYMm=startPanY+(e.clientY-startY)/Math.max(0.01,sy);
-        }
-        refresh();
-      });
-      const endPointer = e => { pointers.delete(e.pointerId); };
-      inner.addEventListener('pointerup', endPointer);
-      inner.addEventListener('pointercancel', endPointer);
-      inner.addEventListener('lostpointercapture', endPointer);
-      inner.addEventListener('wheel', e => {
-        if (!f.img) return;
-        e.preventDefault(); e.stopPropagation(); selectFrame();
-        f.zoom=Math.max(0.25, Math.min(6, (Number(f.zoom)||1)*Math.exp(-e.deltaY*0.0015)));
-        refresh();
-      }, {passive:false});
-      inner.addEventListener('dblclick', e => {
-        e.preventDefault(); selectFrame();
-        f.zoom=1; f.panXMm=0; f.panYMm=0; refresh();
-      });
-    });
-  }
-
-  // Desktop keyboard: arrows move the selected photo; +/- zoom; 0 resets.
-  if (!window.__canvaPhotoKeyboardFix) {
-    window.__canvaPhotoKeyboardFix = true;
-    window.addEventListener('keydown', e => {
-      const active = document.activeElement;
-      if (active && /INPUT|TEXTAREA|SELECT/.test(active.tagName)) return;
-      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','0'].includes(e.key)) return;
-      const f = canvaFrames.find(x => x.id === selectedCanvaFrameId);
-      if (!f || !f.img) return;
-      const step = e.shiftKey ? 2 : 0.5;
-      if (e.key === 'ArrowLeft') f.panXMm -= step;
-      else if (e.key === 'ArrowRight') f.panXMm += step;
-      else if (e.key === 'ArrowUp') f.panYMm -= step;
-      else if (e.key === 'ArrowDown') f.panYMm += step;
-      else if (e.key === '+' || e.key === '=') f.zoom = Math.min(6,(f.zoom||1)*1.1);
-      else if (e.key === '-') f.zoom = Math.max(0.25,(f.zoom||1)/1.1);
-      else if (e.key === '0') { f.zoom=1; f.panXMm=0; f.panYMm=0; }
-      e.preventDefault();
-      applyPerFrameFitAndPan();
-    });
-  }
-
-  const _v93PrevRender = window.renderCanvaStudio;
-  window.renderCanvaStudio = function() {
-    if (typeof _v93PrevRender === 'function') _v93PrevRender();
-    injectV93Controls();
-    window.v93SyncAlignUI();
-    applyFullPageGridLines();
-    applyPerFrameFitAndPan();
+  window.setCanvaPhotoFitMode = function(mode) {
+    const m = (mode === 'cover') ? 'cover' : 'contain';
+    canvaPhotoFitMode = m;
+    const sel = document.getElementById('canva-photo-fit-mode');
+    if (sel && sel.value !== m) sel.value = m;
+    window.pushCanvaUndoState();
+    canvaFrames.forEach(f => { ensureFrameState(f); f.fitMode = m; });
+    window.renderCanvaStudio();
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = (m === 'contain') ? 'All Photos: FIT (Full Ratio)' : 'All Photos: UNFIT (Fill Frame)';
   };
 
-  window.addEventListener('DOMContentLoaded', () => {
-    injectV93Controls();
-    window.v93SyncAlignUI();
-    setTimeout(() => {
-      applyFullPageGridLines();
-      applyPerFrameFitAndPan();
-    }, 200);
-  });
-})();
-</script>
-
-<!-- ========================================================================= -->
-<!-- v9.4 ADDITIVE PATCH:                                                      -->
-<!-- Fixes FIT/PAN clipping: shows faint full-size ghost balance behind frame  -->
-<!-- while moving/zooming + smooth Mobile Pinch Zoom & Desktop Ctrl/Wheel/Keys -->
-<!-- (100% of existing UI & code untouched)                                    -->
-<!-- ========================================================================= -->
-<style id="v94-ghost-pan-zoom-styles">
-  .v94-ghost-backdrop {
-    position: absolute;
-    pointer-events: none;
-    z-index: 5;
-    opacity: 0.32;
-    filter: grayscale(15%);
-    border: 1.5px dashed rgba(56, 189, 248, 0.85);
-    border-radius: 4px;
-    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.35);
-    display: none;
-  }
-  .canva-frame-slot.v94-adjusting {
-    overflow: visible !important;
-    z-index: 60 !important;
-    outline: 2.5px solid #0ea5e9 !important;
-  }
-  .canva-frame-slot.v94-adjusting .canva-photo-inner {
-    overflow: visible !important;
-  }
-  .canva-frame-slot.v94-adjusting .canva-photo-inner img {
-    opacity: 0.92;
-  }
-  .v94-zoom-pill {
-    position: fixed;
-    bottom: 18px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.92);
-    color: #f8fafc;
-    border: 1.5px solid rgba(56, 189, 248, 0.7);
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 800;
-    z-index: 320;
-    pointer-events: none;
-    display: none;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-  }
-</style>
-
-<div class="v94-zoom-pill" id="v94-zoom-pill">Zoom: 100%</div>
-
-<script id="v94-ghost-pan-zoom-patch">
-(function() {
-  let pillTimer = null;
-
-  function showZoomPill(text) {
-    const p = document.getElementById('v94-zoom-pill');
-    if (!p) return;
-    p.textContent = text;
-    p.style.display = 'block';
-    clearTimeout(pillTimer);
-    pillTimer = setTimeout(() => { p.style.display = 'none'; }, 1600);
-  }
-
-  function applyV94SlotBehavior(slot, f) {
-    if (!slot || !f || slot.dataset.v94Bound === '1') return;
-    slot.dataset.v94Bound = '1';
-
-    let adjustingTimer = null;
-    function markAdjusting(on) {
-      if (on) {
-        slot.classList.add('v94-adjusting');
-        clearTimeout(adjustingTimer);
-      } else {
-        clearTimeout(adjustingTimer);
-        adjustingTimer = setTimeout(() => {
-          slot.classList.remove('v94-adjusting');
-        }, 280);
-      }
+  // --- 8. Top Quick Toolbar ---
+  function ensureV915Toolbar() {
+    const wrap = document.getElementById('stage-canva');
+    if (!wrap) return;
+    let bar = document.getElementById('v915-toolbar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'v915-toolbar';
+      const pill = document.getElementById('canva-capacity-pill');
+      if (pill && pill.nextSibling) wrap.insertBefore(bar, pill.nextSibling);
+      else wrap.appendChild(bar);
     }
+    const isSwap = window.v915DragMode === 'swap';
+    const isMulti = window.v915MultiSelectMode;
+    bar.innerHTML = `
+      <button type="button" class="v915-bar-btn ${isSwap ? 'active' : ''}" onclick="window.v915SetDragMode('swap')" title="Drag any frame onto another frame to swap/transfer photos">🔀 Swap Drag</button>
+      <button type="button" class="v915-bar-btn ${!isSwap ? 'active-amber' : ''}" onclick="window.v915SetDragMode('pan')" title="Drag inside frame to pan/move photo">✋ Pan Photo</button>
+      <button type="button" class="v915-bar-btn ${isMulti ? 'active' : ''}" onclick="window.v915ToggleMultiSelect()" title="Select multiple photos at once">📌 Multi: ${isMulti ? 'ON' : 'OFF'}</button>
+      <button type="button" class="v915-bar-btn" onclick="window.v915SetAllFit('contain')">All FIT</button>
+      <button type="button" class="v915-bar-btn" onclick="window.v915SetAllFit('cover')">All UNFIT</button>
+      <button type="button" class="v915-bar-btn" onclick="window.v915ResetAll()">↺ Reset All</button>
+    `;
+  }
 
-    function applyTransformToImg() {
-      const im = slot.querySelector('.canva-photo-inner img');
-      if (!im) return;
-      const mode = f.fitMode || (typeof canvaPhotoFitMode !== 'undefined' ? canvaPhotoFitMode : 'contain');
-      im.style.objectFit = (mode === 'contain') ? 'contain' : 'cover';
-      im.style.objectPosition = `${f.posX || 'center'} ${f.posY || 'center'}`;
-      const tx = (f.panXMm || 0) * 2;
-      const ty = (f.panYMm || 0) * 2;
-      const z = Math.max(0.25, Math.min(6, Number(f.zoom) || 1));
-      im.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
-      im.style.transformOrigin = `${f.posX || 'center'} ${f.posY || 'center'}`;
+  window.v915SetDragMode = function(mode) {
+    window.v915DragMode = (mode === 'pan') ? 'pan' : 'swap';
+    window.renderCanvaStudio();
+    const st = document.getElementById('status-msg');
+    if (st) {
+      st.innerText = (window.v915DragMode === 'swap')
+        ? '🔀 Swap Drag ON — ഏത് ഫ്രെയിമിൽ നിന്നും മറ്റൊരു ഫ്രെയിമിലേക്ക് ഡ്രാഗ് ചെയ്ത് ഫോട്ടോ മാറ്റാം'
+        : '✋ Pan Mode ON — ഫ്രെയിമിനുള്ളിൽ ഫോട്ടോ നീക്കാനും സൂം ചെയ്യാനും';
     }
-
-    // Touch: 1-finger pan + 2-finger pinch zoom with unclipped faint preview
-    let pinching = false, panning = false;
-    let startDist = 1, startZoom = 1;
-    let pStartX = 0, pStartY = 0, origPanX = 0, origPanY = 0;
-
-    slot.addEventListener('touchstart', (e) => {
-      selectedCanvaFrameId = f.id;
-      if (e.touches.length === 2) {
-        pinching = true; panning = false;
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        startDist = Math.hypot(dx, dy) || 1;
-        startZoom = Number(f.zoom) || 1;
-        markAdjusting(true);
-        showZoomPill(`Zoom: ${Math.round(startZoom * 100)}%`);
-      } else if (e.touches.length === 1) {
-        panning = true; pinching = false;
-        pStartX = e.touches[0].clientX;
-        pStartY = e.touches[0].clientY;
-        origPanX = Number(f.panXMm) || 0;
-        origPanY = Number(f.panYMm) || 0;
-        markAdjusting(true);
-      }
-    }, { passive: true });
-
-    slot.addEventListener('touchmove', (e) => {
-      if (pinching && e.touches.length === 2) {
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        const dist = Math.hypot(dx, dy) || startDist;
-        f.zoom = Math.max(0.25, Math.min(6, Math.round((startZoom * (dist / startDist)) * 100) / 100));
-        applyTransformToImg();
-        showZoomPill(`Zoom: ${Math.round(f.zoom * 100)}%`);
-      } else if (panning && e.touches.length === 1) {
-        const dx = (e.touches[0].clientX - pStartX) / 2;
-        const dy = (e.touches[0].clientY - pStartY) / 2;
-        f.panXMm = Math.round((origPanX + dx) * 10) / 10;
-        f.panYMm = Math.round((origPanY + dy) * 10) / 10;
-        applyTransformToImg();
-      }
-    }, { passive: true });
-
-    slot.addEventListener('touchend', () => {
-      pinching = false;
-      panning = false;
-      markAdjusting(false);
-    });
-
-    // Desktop mouse wheel + Ctrl/Cmd zoom
-    slot.addEventListener('wheel', (e) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      selectedCanvaFrameId = f.id;
-      const factor = e.deltaY < 0 ? 1.1 : (1 / 1.1);
-      f.zoom = Math.max(0.25, Math.min(6, Math.round(((Number(f.zoom) || 1) * factor) * 100) / 100));
-      markAdjusting(true);
-      applyTransformToImg();
-      showZoomPill(`Zoom: ${Math.round(f.zoom * 100)}%`);
-      markAdjusting(false);
-    }, { passive: false });
-  }
-
-  function bindAllV94Slots() {
-    document.querySelectorAll('#stage-canva .canva-frame-slot').forEach(slot => {
-      const gIdx = parseInt(slot.dataset.globalIdx, 10);
-      const f = (!isNaN(gIdx) && Array.isArray(canvaFrames) && canvaFrames[gIdx]) ? canvaFrames[gIdx] : null;
-      if (f) applyV94SlotBehavior(slot, f);
-    });
-  }
-
-  const _v94PrevRender = window.renderCanvaStudio;
-  window.renderCanvaStudio = function() {
-    if (typeof _v94PrevRender === 'function') _v94PrevRender();
-    bindAllV94Slots();
   };
 
-  window.addEventListener('DOMContentLoaded', () => {
-    setTimeout(bindAllV94Slots, 250);
-  });
-})();
-</script>
+  window.v915ToggleMultiSelect = function() {
+    window.v915MultiSelectMode = !window.v915MultiSelectMode;
+    if (window.v915MultiSelectMode) {
+      window.v93SetScope('selected');
+      if (selectedCanvaFrameId) window.v915SelectedIds.add(selectedCanvaFrameId);
+    } else {
+      window.v915SelectedIds.clear();
+      if (selectedCanvaFrameId) window.v915SelectedIds.add(selectedCanvaFrameId);
+    }
+    window.renderCanvaStudio();
+  };
 
+  window.v915SetAllFit = function(mode) { window.setCanvaPhotoFitMode(mode); };
 
-
-
-<style id="v98-frame-fit-pan-zoom-css">
-  .canva-photo-inner {
-    position: relative !important;
-    overflow: hidden !important;
-    touch-action: none !important;
-    user-select: none !important;
-    -webkit-user-select: none !important;
-    cursor: grab;
-  }
-  .canva-photo-inner:active {
-    cursor: grabbing;
-  }
-  .canva-photo-inner img {
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    max-width: none !important;
-    pointer-events: none !important;
-    transform-origin: center center !important;
-    will-change: transform;
-  }
-  .v98-pill-btn {
-    position: absolute;
-    bottom: 3px;
-    background: rgba(15, 23, 42, 0.90);
-    color: #38bdf8;
-    border: 1px solid rgba(56, 189, 248, 0.8);
-    border-radius: 6px;
-    font-size: 9px;
-    font-weight: 800;
-    padding: 2px 6px;
-    cursor: pointer;
-    z-index: 30;
-    line-height: 1.2;
-  }
-  .v98-fit-btn { left: 3px; }
-  .v98-fit-btn.is-cover { color: #fde047; border-color: rgba(253, 224, 71, 0.9); }
-  .v98-rst-btn { right: 3px; color: #4ade80; border-color: rgba(74, 222, 128, 0.8); }
-  #v98-sync-all-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin: 4px 0 6px 0;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.85);
-    border: 1px solid rgba(56, 189, 248, 0.4);
-    font-size: 11px;
-    color: #f8fafc;
-    font-weight: 700;
-  }
-  .v98-bar-btn {
-    border: 1px solid rgba(56, 189, 248, 0.6);
-    background: rgba(2, 132, 199, 0.25);
-    color: #e0f2fe;
-    border-radius: 6px;
-    padding: 4px 9px;
-    font-size: 11px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .v98-bar-btn.active {
-    background: #10b981;
-    border-color: #34d399;
-    color: #022c22;
-  }
-</style>
-
-<script id="v98-frame-fit-pan-zoom-js">
-(function () {
-  if (typeof canvaPhotoFitMode !== 'undefined') {
+  window.v915ResetAll = function() {
+    window.pushCanvaUndoState();
     canvaPhotoFitMode = 'contain';
-  }
-  const initFitSel = document.getElementById('canva-photo-fit-mode');
-  if (initFitSel) initFitSel.value = 'contain';
+    const sel = document.getElementById('canva-photo-fit-mode');
+    if (sel) sel.value = 'contain';
+    canvaFrames.forEach(f => {
+      f.fitMode = 'contain'; f.posX = 'center'; f.posY = 'center';
+      f.panXMm = 0; f.panYMm = 0; f.zoom = 1;
+    });
+    window.renderCanvaStudio();
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = 'All photos reset to default FIT & CENTER';
+  };
 
-  window.v98SyncAllFrames = false;
-
-  function ensureFrameState(f) {
-    if (!f) return;
-    if (f.fitMode !== 'contain' && f.fitMode !== 'cover') f.fitMode = 'contain';
-    if (typeof f.zoom !== 'number' || !isFinite(f.zoom) || f.zoom <= 0) f.zoom = 1;
-    if (typeof f.panXMm !== 'number' || !isFinite(f.panXMm)) f.panXMm = 0;
-    if (typeof f.panYMm !== 'number' || !isFinite(f.panYMm)) f.panYMm = 0;
-  }
-
-  function applyTransform(imgEl, f, scalePxPerMm) {
+  // --- 9. Per-Frame Image Styling & Selection ---
+  function applyFrameImageStyle(imgEl, f, scalePxPerMm) {
     if (!imgEl || !f) return;
     ensureFrameState(f);
-    imgEl.style.objectFit = f.fitMode === 'cover' ? 'cover' : 'contain';
-    const tx = f.panXMm * scalePxPerMm;
-    const ty = f.panYMm * scalePxPerMm;
-    imgEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${f.zoom.toFixed(3)})`;
+    imgEl.style.objectFit = (f.fitMode === 'cover') ? 'cover' : 'contain';
+    imgEl.style.objectPosition = `${f.posX} ${f.posY}`;
+    imgEl.style.transformOrigin = `${f.posX} ${f.posY}`;
+    const tx = (f.panXMm || 0) * scalePxPerMm;
+    const ty = (f.panYMm || 0) * scalePxPerMm;
+    const z = Math.max(0.3, Math.min(5, Number(f.zoom) || 1));
+    imgEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${z.toFixed(3)})`;
   }
 
-  function syncTransformToDOM() {
+  function syncTransformsToDOM() {
     const pages = [];
     const stage = document.getElementById('canva-paper-canvas');
     if (stage && stage.style.display !== 'none') pages.push(stage);
     const stack = document.getElementById('canva-multi-pages-stack');
     if (stack && stack.style.display !== 'none') {
-      stack.querySelectorAll('.canva-page-block').forEach(b => pages.push(b.querySelector('.canva-paper-canvas') || b));
+      stack.querySelectorAll('.canva-paper-canvas').forEach(c => pages.push(c));
     }
     pages.forEach(pageEl => {
       const scale = (parseFloat(pageEl.style.width) || pageEl.clientWidth || 400) / Math.max(1, canvaPaperMm.w);
@@ -9717,371 +9629,1307 @@
         const f = !isNaN(idx) ? canvaFrames[idx] : null;
         if (!f) return;
         const imgEl = slot.querySelector('.canva-photo-inner img');
-        if (imgEl) applyTransform(imgEl, f, scale);
+        if (imgEl) applyFrameImageStyle(imgEl, f, scale);
       });
     });
   }
 
-  function getTargets(primaryFrame) {
-    if (window.v98SyncAllFrames) {
-      canvaFrames.forEach(ensureFrameState);
-      return canvaFrames;
+  function handleSlotSelect(f, e) {
+    const isMulti = window.v915MultiSelectMode || (e && (e.ctrlKey || e.metaKey || e.shiftKey));
+    if (isMulti) {
+      if (window.v915SelectedIds.has(f.id)) window.v915SelectedIds.delete(f.id);
+      else window.v915SelectedIds.add(f.id);
+      selectedCanvaFrameId = f.id;
+    } else {
+      window.v915SelectedIds.clear();
+      window.v915SelectedIds.add(f.id);
+      selectedCanvaFrameId = f.id;
     }
-    ensureFrameState(primaryFrame);
-    return primaryFrame ? [primaryFrame] : [];
+    document.querySelectorAll('#stage-canva .canva-frame-slot').forEach(s => {
+      const idx = parseInt(s.dataset.globalIdx, 10);
+      const fr = !isNaN(idx) ? canvaFrames[idx] : null;
+      const isAct = fr && fr.id === selectedCanvaFrameId;
+      const isMult = fr && window.v915SelectedIds.has(fr.id) && window.v915SelectedIds.size > 1;
+      s.classList.toggle('active-target', !!isAct);
+      s.classList.toggle('v915-multi-selected', !!isMult);
+      let tick = s.querySelector('.v915-sel-tick');
+      if (isMult) {
+        if (!tick) {
+          tick = document.createElement('div');
+          tick.className = 'v915-sel-tick';
+          tick.textContent = '✓';
+          s.appendChild(tick);
+        }
+      } else if (tick) {
+        tick.remove();
+      }
+    });
+    window.v93SyncAlignUI();
   }
 
-  function bindInnerPanZoom(inner, imgEl, f, getScale) {
-    if (!inner || !imgEl || !f || inner.dataset.v98Bound === '1') return;
-    inner.dataset.v98Bound = '1';
+  // --- 10. Clean Single-Pass Slot Builder (ZERO duplicate listeners!) ---
+  function buildCleanSlot(f, globalIdx, scalePxPerMm, padMm, useBorder) {
+    ensureFrameState(f);
+    const isSwap = window.v915DragMode === 'swap';
+    const isAct = f.id === selectedCanvaFrameId;
+    const isMult = window.v915SelectedIds.has(f.id) && window.v915SelectedIds.size > 1;
 
-    const pointers = new Map();
-    let lastPinchDist = null;
-    let panStartX = 0, panStartY = 0;
-    let origins = [];
+    const slot = document.createElement('div');
+    slot.className = 'canva-frame-slot'
+      + (isAct ? ' active-target' : '')
+      + (isMult ? ' v915-multi-selected' : '')
+      + (!useBorder ? ' no-border-gap' : '')
+      + (isSwap ? ' v915-mode-swap' : ' v915-mode-pan');
+    slot.style.left = ((f.xMm - padMm) * scalePxPerMm) + 'px';
+    slot.style.top = ((f.yMm - padMm) * scalePxPerMm) + 'px';
+    slot.style.width = ((f.wMm + padMm * 2) * scalePxPerMm) + 'px';
+    slot.style.height = ((f.hMm + padMm * 2) * scalePxPerMm) + 'px';
+    slot.dataset.globalIdx = String(globalIdx);
+    slot.setAttribute('draggable', isSwap ? 'true' : 'false');
 
-    inner.addEventListener('pointerdown', (e) => {
+    // Badge #
+    const badge = document.createElement('div');
+    badge.className = 'canva-frame-badge';
+    badge.innerText = `#${globalIdx + 1}`;
+    slot.appendChild(badge);
+
+    // Multi-select checkmark
+    if (isMult) {
+      const tick = document.createElement('div');
+      tick.className = 'v915-sel-tick';
+      tick.textContent = '✓';
+      slot.appendChild(tick);
+    }
+
+    // Per-photo Delete (✕) button
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'canva-frame-del-btn';
+    delBtn.innerText = '✕';
+    delBtn.title = 'Delete this photo';
+    delBtn.addEventListener('pointerdown', e => e.stopPropagation());
+    delBtn.addEventListener('mousedown', e => e.stopPropagation());
+    delBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      deleteSingleCanvaFrameWithConfirm(f.id);
+    });
+    slot.appendChild(delBtn);
+
+    // Inner Photo Container
+    const inner = document.createElement('div');
+    inner.className = 'canva-photo-inner';
+    inner.style.width = (f.wMm * scalePxPerMm) + 'px';
+    inner.style.height = (f.hMm * scalePxPerMm) + 'px';
+    if (studioSwitches.autoBgEnabled) inner.style.background = passportBgColor;
+
+    let imgEl = null;
+    if (f.img) {
+      imgEl = document.createElement('img');
+      imgEl.src = f.img.src;
+      imgEl.draggable = false;
+      applyFrameImageStyle(imgEl, f, scalePxPerMm);
+      inner.appendChild(imgEl);
+    } else {
+      const ph = document.createElement('div');
+      ph.className = 'canva-frame-placeholder';
+      ph.innerHTML = `#${globalIdx + 1}<br>${f.label || ''}`;
+      inner.appendChild(ph);
+    }
+    slot.appendChild(inner);
+
+    // Per-frame FIT/UNFIT & Reset buttons
+    if (f.img) {
+      const fitBtn = document.createElement('button');
+      fitBtn.type = 'button';
+      fitBtn.className = 'v915-pill-btn v915-fit-btn' + (f.fitMode === 'cover' ? ' is-cover' : '');
+      fitBtn.textContent = f.fitMode === 'cover' ? 'UNFIT' : 'FIT';
+      fitBtn.addEventListener('pointerdown', e => e.stopPropagation());
+      fitBtn.addEventListener('mousedown', e => e.stopPropagation());
+      fitBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        window.pushCanvaUndoState();
+        ensureFrameState(f);
+        f.fitMode = (f.fitMode === 'contain') ? 'cover' : 'contain';
+        selectedCanvaFrameId = f.id;
+        window.v915SelectedIds.clear();
+        window.v915SelectedIds.add(f.id);
+        window.renderCanvaStudio();
+      });
+      slot.appendChild(fitBtn);
+
+      const rstBtn = document.createElement('button');
+      rstBtn.type = 'button';
+      rstBtn.className = 'v915-pill-btn v915-rst-btn';
+      rstBtn.textContent = '↺';
+      rstBtn.title = 'Reset this frame';
+      rstBtn.addEventListener('pointerdown', e => e.stopPropagation());
+      rstBtn.addEventListener('mousedown', e => e.stopPropagation());
+      rstBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        window.pushCanvaUndoState();
+        f.zoom = 1; f.panXMm = 0; f.panYMm = 0; f.posX = 'center'; f.posY = 'center'; f.fitMode = 'contain';
+        window.renderCanvaStudio();
+      });
+      slot.appendChild(rstBtn);
+    }
+
+    // SINGLE Click Handler (Selection / Multi-Selection)
+    slot.addEventListener('click', (e) => {
       if (e.target.closest('button')) return;
       e.stopPropagation();
-      selectedCanvaFrameId = f.id;
-      ensureFrameState(f);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      try { inner.setPointerCapture(e.pointerId); } catch (_) {}
+      handleSlotSelect(f, e);
+    });
 
-      const targets = getTargets(f);
-      if (pointers.size === 1) {
-        panStartX = e.clientX;
-        panStartY = e.clientY;
-        origins = targets.map(t => ({ f: t, x: t.panXMm, y: t.panYMm }));
-      } else if (pointers.size === 2) {
-        const pts = Array.from(pointers.values());
-        lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    // SINGLE Desktop HTML5 Drag & Drop Swap Handler
+    slot.addEventListener('dragstart', (e) => {
+      if (window.v915DragMode !== 'swap') {
+        e.preventDefault();
+        return;
+      }
+      window.__v915DragSrcIdx = globalIdx;
+      slot.style.opacity = '0.45';
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(globalIdx));
       }
     });
 
-    inner.addEventListener('pointermove', (e) => {
-      if (!pointers.has(e.pointerId)) return;
-      e.stopPropagation();
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const scale = Math.max(0.05, getScale());
+    slot.addEventListener('dragend', () => {
+      slot.style.opacity = '1';
+      window.__v915DragSrcIdx = null;
+      document.querySelectorAll('.v915-drop-target').forEach(n => n.classList.remove('v915-drop-target'));
+    });
 
-      if (pointers.size === 2) {
-        const pts = Array.from(pointers.values());
+    slot.addEventListener('dragover', (e) => {
+      if (window.v915DragMode !== 'swap') return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      slot.classList.add('v915-drop-target');
+    });
+
+    slot.addEventListener('dragleave', () => {
+      slot.classList.remove('v915-drop-target');
+    });
+
+    slot.addEventListener('drop', (e) => {
+      if (window.v915DragMode !== 'swap') return;
+      e.preventDefault();
+      e.stopPropagation();
+      slot.classList.remove('v915-drop-target');
+      const raw = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+      const srcIdx = (typeof window.__v915DragSrcIdx === 'number')
+        ? window.__v915DragSrcIdx
+        : parseInt(raw, 10);
+      if (!isNaN(srcIdx) && srcIdx !== globalIdx && canvaFrames[srcIdx] && canvaFrames[globalIdx]) {
+        window.swapCanvaFrames(srcIdx, globalIdx);
+      }
+    });
+
+    // SINGLE Pointer Handler (Mobile Touch Swap + Pan + 2-Finger Pinch Zoom)
+    const activePointers = new Map();
+    let touchSwapActive = false;
+    let startX = 0, startY = 0;
+    let lastDropSlot = null;
+    let panOrigX = 0, panOrigY = 0;
+    let lastPinchDist = null;
+
+    slot.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      // On desktop mouse in Swap mode, let native HTML5 dragstart handle it!
+      if (window.v915DragMode === 'swap' && e.pointerType === 'mouse') return;
+      e.stopPropagation();
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { slot.setPointerCapture(e.pointerId); } catch (_) {}
+
+      if (activePointers.size === 1) {
+        startX = e.clientX;
+        startY = e.clientY;
+        panOrigX = f.panXMm || 0;
+        panOrigY = f.panYMm || 0;
+        touchSwapActive = false;
+      } else if (activePointers.size === 2) {
+        touchSwapActive = false;
+        const pts = Array.from(activePointers.values());
+        lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      }
+    });
+
+    slot.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      e.stopPropagation();
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         if (lastPinchDist && dist > 0) {
           const ratio = dist / lastPinchDist;
-          getTargets(f).forEach(t => {
-            t.zoom = Math.max(0.3, Math.min(5, +(t.zoom * ratio).toFixed(3)));
-          });
-          if (window.v98SyncAllFrames) syncTransformToDOM();
-          else applyTransform(imgEl, f, scale);
+          f.zoom = Math.max(0.3, Math.min(5, +(f.zoom * ratio).toFixed(3)));
+          if (imgEl) applyFrameImageStyle(imgEl, f, scalePxPerMm);
+          showToastPill(`Zoom: ${Math.round(f.zoom * 100)}%`);
         }
         lastPinchDist = dist;
-      } else if (pointers.size === 1) {
-        const dxMm = (e.clientX - panStartX) / scale;
-        const dyMm = (e.clientY - panStartY) / scale;
-        origins.forEach(o => {
-          o.f.panXMm = +(o.x + dxMm).toFixed(2);
-          o.f.panYMm = +(o.y + dyMm).toFixed(2);
-        });
-        if (window.v98SyncAllFrames) syncTransformToDOM();
-        else applyTransform(imgEl, f, scale);
+        return;
+      }
+
+      if (activePointers.size === 1) {
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (window.v915DragMode === 'swap' && e.pointerType !== 'mouse') {
+          if (!touchSwapActive && Math.hypot(dx, dy) > 10) {
+            touchSwapActive = true;
+            slot.style.opacity = '0.45';
+            const ghost = document.getElementById('v915-touch-ghost');
+            const gImg = document.getElementById('v915-touch-ghost-img');
+            if (ghost && gImg && f.img) {
+              gImg.src = f.img.src;
+              ghost.style.display = 'block';
+            }
+          }
+          if (touchSwapActive) {
+            const ghost = document.getElementById('v915-touch-ghost');
+            if (ghost) {
+              ghost.style.left = e.clientX + 'px';
+              ghost.style.top = e.clientY + 'px';
+            }
+            const els = document.elementsFromPoint(e.clientX, e.clientY);
+            const targetSlot = els.find(el => el.classList && el.classList.contains('canva-frame-slot') && el !== slot);
+            if (lastDropSlot && lastDropSlot !== targetSlot) {
+              lastDropSlot.classList.remove('v915-drop-target');
+            }
+            if (targetSlot) {
+              targetSlot.classList.add('v915-drop-target');
+              lastDropSlot = targetSlot;
+            } else {
+              lastDropSlot = null;
+            }
+          }
+        } else if (window.v915DragMode === 'pan' && f.img) {
+          const sc = Math.max(0.05, scalePxPerMm);
+          f.panXMm = +(panOrigX + dx / sc).toFixed(2);
+          f.panYMm = +(panOrigY + dy / sc).toFixed(2);
+          if (imgEl) applyFrameImageStyle(imgEl, f, sc);
+        }
       }
     });
 
-    function release(e) {
-      pointers.delete(e.pointerId);
-      if (pointers.size < 2) lastPinchDist = null;
+    function finishPointer(e) {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) lastPinchDist = null;
+      if (touchSwapActive) {
+        touchSwapActive = false;
+        slot.style.opacity = '1';
+        const ghost = document.getElementById('v915-touch-ghost');
+        if (ghost) ghost.style.display = 'none';
+        if (lastDropSlot) {
+          lastDropSlot.classList.remove('v915-drop-target');
+          const dstIdx = parseInt(lastDropSlot.dataset.globalIdx, 10);
+          lastDropSlot = null;
+          if (!isNaN(dstIdx) && dstIdx !== globalIdx) {
+            window.swapCanvaFrames(globalIdx, dstIdx);
+          }
+        }
+      }
     }
-    inner.addEventListener('pointerup', release);
-    inner.addEventListener('pointercancel', release);
+    slot.addEventListener('pointerup', finishPointer);
+    slot.addEventListener('pointercancel', finishPointer);
 
-    inner.addEventListener('wheel', (e) => {
+    // Wheel zoom (Ctrl+Wheel always; plain Wheel in Pan mode)
+    slot.addEventListener('wheel', (e) => {
+      if (!f.img) return;
+      if (window.v915DragMode === 'swap' && !(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       e.stopPropagation();
+      selectedCanvaFrameId = f.id;
       const factor = e.deltaY < 0 ? 1.08 : 0.92;
-      getTargets(f).forEach(t => {
-        t.zoom = Math.max(0.3, Math.min(5, +(t.zoom * factor).toFixed(3)));
-      });
-      if (window.v98SyncAllFrames) syncTransformToDOM();
-      else applyTransform(imgEl, f, getScale());
+      f.zoom = Math.max(0.3, Math.min(5, +(f.zoom * factor).toFixed(3)));
+      if (imgEl) applyFrameImageStyle(imgEl, f, scalePxPerMm);
+      showToastPill(`Zoom: ${Math.round(f.zoom * 100)}%`);
     }, { passive: false });
+
+    return slot;
   }
 
-  document.addEventListener('keydown', (e) => {
-    if (currentTab !== 'canva') return;
-    const tag = document.activeElement ? document.activeElement.tagName : '';
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    const primary = canvaFrames.find(x => x.id === selectedCanvaFrameId) || canvaFrames[0];
-    if (!primary) return;
-    const targets = getTargets(primary);
-    let handled = true;
-    const step = e.shiftKey ? 3 : 1;
-    if (e.key === 'ArrowLeft') targets.forEach(t => t.panXMm = +(t.panXMm - step).toFixed(2));
-    else if (e.key === 'ArrowRight') targets.forEach(t => t.panXMm = +(t.panXMm + step).toFixed(2));
-    else if (e.key === 'ArrowUp') targets.forEach(t => t.panYMm = +(t.panYMm - step).toFixed(2));
-    else if (e.key === 'ArrowDown') targets.forEach(t => t.panYMm = +(t.panYMm + step).toFixed(2));
-    else if (e.key === '+' || e.key === '=') targets.forEach(t => t.zoom = Math.min(5, +(t.zoom * 1.08).toFixed(3)));
-    else if (e.key === '-') targets.forEach(t => t.zoom = Math.max(0.3, +(t.zoom * 0.92).toFixed(3)));
-    else if (e.key === '0' || e.key.toLowerCase() === 'r') targets.forEach(t => { t.zoom = 1; t.panXMm = 0; t.panYMm = 0; });
-    else handled = false;
-    if (handled) {
-      e.preventDefault();
-      syncTransformToDOM();
+  function renderGridLayerInto(pageEl, m, scalePxPerMm) {
+    let gl = pageEl.querySelector('.canva-grid-lines');
+    if (!gl) {
+      gl = document.createElement('div');
+      gl.className = 'canva-grid-lines';
+      pageEl.insertBefore(gl, pageEl.firstChild);
     }
-  });
+    const showGrid = (typeof studioSwitches !== 'undefined') && studioSwitches.gridLineEnabled && m.gridVal > 0;
+    if (!showGrid) {
+      gl.style.display = 'none';
+      return;
+    }
+    const stepPx = Math.max(8, Math.round(Math.max(0.5, m.gapMm) * scalePxPerMm));
+    gl.style.display = 'block';
+    gl.style.width = '100%';
+    gl.style.height = '100%';
+    gl.style.backgroundImage =
+      'linear-gradient(to right, rgba(2, 132, 199, 0.28) 1px, transparent 1px), ' +
+      'linear-gradient(to bottom, rgba(2, 132, 199, 0.28) 1px, transparent 1px)';
+    gl.style.backgroundSize = `${stepPx}px ${stepPx}px`;
+    gl.style.backgroundPosition = '0 0';
+  }
 
-  function ensureV98Bar() {
+  // --- 11. SINGLE-PASS CLEAN renderCanvaStudio (replaces the 12-layer legacy stack!) ---
+  window.renderCanvaStudio = function() {
+    const stage = document.getElementById('canva-paper-canvas');
     const wrap = document.getElementById('stage-canva');
-    if (!wrap || document.getElementById('v98-sync-all-bar')) return;
-    const bar = document.createElement('div');
-    bar.id = 'v98-sync-all-bar';
-    bar.innerHTML = `
-      <button type="button" class="v98-bar-btn" id="v98-sync-toggle" onclick="window.v98ToggleSyncAll()">Move All: OFF</button>
-      <button type="button" class="v98-bar-btn" onclick="window.v98SetAllFit('contain')">All FIT</button>
-      <button type="button" class="v98-bar-btn" onclick="window.v98SetAllFit('cover')">All UNFIT</button>
-      <button type="button" class="v98-bar-btn" onclick="window.v98ResetAll()">Reset All</button>
-    `;
-    const pill = document.getElementById('canva-capacity-pill');
-    if (pill && pill.nextSibling) wrap.insertBefore(bar, pill.nextSibling);
-    else wrap.appendChild(bar);
+    if (!stage || !wrap) return;
+
+    if (typeof syncCustomPaperEditableState === 'function') syncCustomPaperEditableState();
+    if (typeof syncSavedPresetsIntoPaperDropdown === 'function') syncSavedPresetsIntoPaperDropdown();
+    injectV93Controls();
+    ensureV915Toolbar();
+
+    const frameBox = document.getElementById('paper-sheet-frame');
+    if (frameBox && currentTab === 'canva') {
+      frameBox.style.maxWidth = '100%';
+      frameBox.style.width = '100%';
+    }
+
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+    window.canvaCurrentPage = Math.min(totalPages, Math.max(1, window.canvaCurrentPage || 1));
+    canvaActivePageView = window.canvaCurrentPage;
+
+    const isStack = (totalPages > 1 && window.canvaViewMode === 'stack');
+    canvaShowAllPages = isStack;
+
+    // Update top floating Undo/Redo & 1P/Stack bar
+    if (typeof ensureV73ControlBar === 'function') ensureV73ControlBar(totalPages);
+
+    // Compute exact paper display dimensions
+    const isMobile = window.innerWidth <= 900;
+    const vp = document.querySelector('.screen-viewport');
+    const containerW = (wrap.clientWidth > 100)
+      ? wrap.clientWidth
+      : (vp ? vp.clientWidth : window.innerWidth);
+    const availW = Math.max(220, containerW - (isMobile ? 16 : 36));
+    const finalAvailH = isMobile
+      ? Math.max(260, Math.round(window.innerHeight * 0.58))
+      : Math.max(260, (vp ? vp.clientHeight : (window.innerHeight - 110)) - 155);
+
+    const scaleByW = availW / Math.max(1, canvaPaperMm.w);
+    const scaleByH = finalAvailH / Math.max(1, canvaPaperMm.h);
+    const scalePxPerMm = (!isStack)
+      ? Math.min(scaleByW, scaleByH)
+      : Math.min(scaleByW, Math.max(scaleByH, scaleByW * 0.85));
+
+    const dispW = Math.max(120, Math.floor(canvaPaperMm.w * scalePxPerMm));
+    const dispH = Math.max(120, Math.floor(canvaPaperMm.h * scalePxPerMm));
+    const useBorder = studioSwitches.cutBorderEnabled;
+    const padMm = useBorder ? m.gapMm / 2 : 0;
+
+    let stack = document.getElementById('canva-multi-pages-stack');
+
+    if (!isStack) {
+      // Single Page View
+      if (stack) stack.style.display = 'none';
+      stage.style.setProperty('display', 'block', 'important');
+      stage.style.setProperty('width', dispW + 'px', 'important');
+      stage.style.setProperty('height', dispH + 'px', 'important');
+      stage.style.setProperty('min-height', dispH + 'px', 'important');
+
+      Array.from(stage.querySelectorAll('.canva-frame-slot')).forEach(el => el.remove());
+      renderGridLayerInto(stage, m, scalePxPerMm);
+
+      const startOffset = (window.canvaCurrentPage - 1) * perPage;
+      const slice = canvaFrames.slice(startOffset, startOffset + perPage);
+      slice.forEach((f, idxInPage) => {
+        stage.appendChild(buildCleanSlot(f, startOffset + idxInPage, scalePxPerMm, padMm, useBorder));
+      });
+    } else {
+      // All Pages Stack View (scrollable, full cross-page drag & drop)
+      stage.style.setProperty('display', 'none', 'important');
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'canva-multi-pages-stack';
+        stack.className = 'canva-pages-stack';
+        wrap.appendChild(stack);
+      }
+      stack.style.display = 'flex';
+      stack.innerHTML = '';
+
+      for (let p = 0; p < totalPages; p++) {
+        const startOffset = p * perPage;
+        const slice = canvaFrames.slice(startOffset, startOffset + perPage);
+
+        const block = document.createElement('div');
+        block.className = 'canva-page-block';
+
+        const tag = document.createElement('div');
+        tag.className = 'canva-page-tag';
+        tag.innerText = `Page ${p + 1} / ${totalPages} (${canvaPaperMm.label}) • Photos #${startOffset + 1}–#${startOffset + slice.length}`;
+        block.appendChild(tag);
+
+        const pageCanvas = document.createElement('div');
+        pageCanvas.className = 'canva-paper-canvas';
+        pageCanvas.style.setProperty('width', dispW + 'px', 'important');
+        pageCanvas.style.setProperty('height', dispH + 'px', 'important');
+        pageCanvas.style.setProperty('min-height', dispH + 'px', 'important');
+
+        renderGridLayerInto(pageCanvas, m, scalePxPerMm);
+        slice.forEach((f, idxInPage) => {
+          pageCanvas.appendChild(buildCleanSlot(f, startOffset + idxInPage, scalePxPerMm, padMm, useBorder));
+        });
+
+        block.appendChild(pageCanvas);
+        stack.appendChild(block);
+      }
+    }
+
+    const cp = document.getElementById('count-pill');
+    if (cp) cp.innerText = totalPages > 1 ? `${canvaFrames.length} FRAMES • ${totalPages} PAGES` : `${canvaFrames.length} FRAMES`;
+
+    window.v93SyncAlignUI();
+    if (typeof updateV73UndoRedoButtons === 'function') updateV73UndoRedoButtons();
+  };
+
+  // --- 12. Keyboard Shortcuts ---
+  if (!window.__v915KeysBound) {
+    window.__v915KeysBound = true;
+    document.addEventListener('keydown', (e) => {
+      if (currentTab !== 'canva') return;
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === '=' || e.key === '+') { e.preventDefault(); window.v93ZoomPhoto(0.15); return; }
+        if (e.key === '-') { e.preventDefault(); window.v93ZoomPhoto(-0.15); return; }
+        if (e.key === '0') { e.preventDefault(); window.v93ResetPhoto(); return; }
+      }
+      const step = e.shiftKey ? 4 : 1;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); window.v93NudgePhoto(-step, 0); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); window.v93NudgePhoto(step, 0); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); window.v93NudgePhoto(0, -step); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); window.v93NudgePhoto(0, step); }
+    });
   }
 
-  window.v98ToggleSyncAll = function() {
-    window.v98SyncAllFrames = !window.v98SyncAllFrames;
-    const b = document.getElementById('v98-sync-toggle');
-    if (b) {
-      b.textContent = window.v98SyncAllFrames ? 'Move All: ON' : 'Move All: OFF';
-      b.classList.toggle('active', window.v98SyncAllFrames);
-    }
-  };
-  window.v98SetAllFit = function(mode) {
-    const m = mode === 'cover' ? 'cover' : 'contain';
-    canvaPhotoFitMode = m;
-    canvaFrames.forEach(f => { ensureFrameState(f); f.fitMode = m; });
-    renderCanvaStudio();
-  };
-  window.v98ResetAll = function() {
-    canvaFrames.forEach(f => { f.zoom = 1; f.panXMm = 0; f.panYMm = 0; f.fitMode = 'contain'; });
-    renderCanvaStudio();
-  };
+  // --- 13. Exact WYSIWYG Print, Preview & Multi-Page PDF Export ---
+  function drawCanvaFrameToContext(ctx, f, pxPerMm, padMm, useBorder) {
+    ensureFrameState(f);
+    const dx = f.xMm * pxPerMm;
+    const dy = f.yMm * pxPerMm;
+    const dw = f.wMm * pxPerMm;
+    const dh = f.hMm * pxPerMm;
 
-  window.setCanvaPhotoFitMode = function (mode) {
-    const m = mode === 'contain' ? 'contain' : 'cover';
-    if (window.v98SyncAllFrames || !selectedCanvaFrameId) {
-      canvaPhotoFitMode = m;
-      canvaFrames.forEach(fr => { ensureFrameState(fr); fr.fitMode = m; });
-    } else {
-      const f = canvaFrames.find(x => x.id === selectedCanvaFrameId);
-      if (f) { ensureFrameState(f); f.fitMode = m; }
+    if (studioSwitches.autoBgEnabled) {
+      ctx.fillStyle = passportBgColor;
+      ctx.fillRect(dx, dy, dw, dh);
     }
-    renderCanvaStudio();
-  };
 
-  window.buildCanvaHighResCanvas = function () {
+    if (f.img && f.img.width && f.img.height) {
+      const mode = f.fitMode || 'contain';
+      const ratio = (mode === 'contain')
+        ? Math.min(dw / f.img.width, dh / f.img.height)
+        : Math.max(dw / f.img.width, dh / f.img.height);
+      const baseW = f.img.width * ratio;
+      const baseH = f.img.height * ratio;
+
+      let ax = 0.5;
+      if (f.posX === 'left') ax = 0;
+      else if (f.posX === 'right') ax = 1;
+
+      let ay = 0.5;
+      if (f.posY === 'top') ay = 0;
+      else if (f.posY === 'bottom') ay = 1;
+
+      const drawX = dx + (dw - baseW) * ax;
+      const drawY = dy + (dh - baseH) * ay;
+      const originX = dx + dw * ax;
+      const originY = dy + dh * ay;
+
+      const zoom = Math.max(0.3, Math.min(5, Number(f.zoom) || 1));
+      const panX = (Number(f.panXMm) || 0) * pxPerMm;
+      const panY = (Number(f.panYMm) || 0) * pxPerMm;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(dx, dy, dw, dh);
+      ctx.clip();
+      ctx.translate(originX + panX, originY + panY);
+      ctx.scale(zoom, zoom);
+      ctx.drawImage(f.img, drawX - originX, drawY - originY, baseW, baseH);
+      ctx.restore();
+    }
+
+    if (useBorder && padMm > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 6]);
+      ctx.strokeRect(
+        (f.xMm - padMm) * pxPerMm,
+        (f.yMm - padMm) * pxPerMm,
+        (f.wMm + padMm * 2) * pxPerMm,
+        (f.hMm + padMm * 2) * pxPerMm
+      );
+      ctx.restore();
+    }
+  }
+
+  function buildCanvaPageHighResCanvas(pageIdx) {
     const pxPerMm = 11.811;
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
+    const slice = canvaFrames.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
     const out = document.createElement('canvas');
     out.width = Math.round(canvaPaperMm.w * pxPerMm);
     out.height = Math.round(canvaPaperMm.h * pxPerMm);
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, out.width, out.height);
-
-    const m = getCanvaUnitMetrics();
     const useBorder = studioSwitches.cutBorderEnabled;
     const padMm = useBorder ? m.gapMm / 2 : 0;
-
-    canvaFrames.forEach((f) => {
-      ensureFrameState(f);
-      const dx = f.xMm * pxPerMm;
-      const dy = f.yMm * pxPerMm;
-      const dw = f.wMm * pxPerMm;
-      const dh = f.hMm * pxPerMm;
-
-      if (studioSwitches.autoBgEnabled) {
-        ctx.fillStyle = passportBgColor;
-        ctx.fillRect(dx, dy, dw, dh);
-      }
-
-      if (f.img && f.img.width && f.img.height) {
-        const mode = f.fitMode || canvaPhotoFitMode || 'contain';
-        const ratio = (mode === 'contain')
-          ? Math.min(dw / f.img.width, dh / f.img.height)
-          : Math.max(dw / f.img.width, dh / f.img.height);
-        const baseW = f.img.width * ratio;
-        const baseH = f.img.height * ratio;
-        const zoom = Math.max(0.3, Math.min(5, Number(f.zoom) || 1));
-        const panX = (Number(f.panXMm) || 0) * pxPerMm;
-        const panY = (Number(f.panYMm) || 0) * pxPerMm;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(dx, dy, dw, dh);
-        ctx.clip();
-        ctx.translate(dx + dw / 2 + panX, dy + dh / 2 + panY);
-        ctx.scale(zoom, zoom);
-        ctx.drawImage(f.img, -baseW / 2, -baseH / 2, baseW, baseH);
-        ctx.restore();
-      }
-
-      if (useBorder && padMm > 0) {
-        ctx.save();
-        ctx.strokeStyle = '#64748b';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([10, 6]);
-        ctx.strokeRect(
-          (f.xMm - padMm) * pxPerMm,
-          (f.yMm - padMm) * pxPerMm,
-          (f.wMm + padMm * 2) * pxPerMm,
-          (f.hMm + padMm * 2) * pxPerMm
-        );
-        ctx.restore();
-      }
-    });
+    slice.forEach(f => drawCanvaFrameToContext(ctx, f, pxPerMm, padMm, useBorder));
     return out;
+  }
+
+  window.buildCanvaHighResCanvas = function() {
+    const curIdx = Math.max(0, (window.canvaCurrentPage || 1) - 1);
+    return buildCanvaPageHighResCanvas(curIdx);
   };
 
-  const origRender = window.renderCanvaStudio;
-  window.renderCanvaStudio = function () {
-    if (typeof origRender === 'function') origRender();
-    ensureV98Bar();
+  const _origPreviewModal = window.openPrintPreviewModal;
+  window.openPrintPreviewModal = function() {
+    if (currentTab !== 'canva') return _origPreviewModal();
+    if (!canvaFrames.length) return alert('Add frames and photos in Canva Studio first.');
+    const holder = document.getElementById('preview-canvas-holder');
+    holder.innerHTML = '';
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+    for (let p = 0; p < totalPages; p++) {
+      const hiRes = buildCanvaPageHighResCanvas(p);
+      const img = document.createElement('img');
+      img.src = hiRes.toDataURL('image/jpeg', 0.95);
+      holder.appendChild(img);
+    }
+    document.getElementById('print-preview-modal').style.display = 'flex';
+  };
 
-    // Deduplicate multi-page stack wrappers & badges
-    const stack = document.getElementById('canva-multi-pages-stack');
-    const stage = document.getElementById('canva-paper-canvas');
-    if (stack && stack.style.display !== 'none') {
-      stack.querySelectorAll('.canva-page-badge').forEach(b => b.remove());
-      stack.querySelectorAll('.canva-page-block').forEach(block => {
-        const canvases = block.querySelectorAll('.canva-paper-canvas');
-        if (canvases.length > 1) {
-          for (let i = 1; i < canvases.length; i++) canvases[i].remove();
-        }
-      });
-      if (stage && window.canvaViewMode === 'stack') {
-        stage.style.setProperty('display', 'none', 'important');
+  const _origDirectPrint = window.directPrintSheet;
+  window.directPrintSheet = function() {
+    if (currentTab !== 'canva') return _origDirectPrint();
+    if (!canvaFrames.length) return alert('Add frames and photos in Canva Studio first.');
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+    let pagesHtml = '';
+    for (let p = 0; p < totalPages; p++) {
+      const hiRes = buildCanvaPageHighResCanvas(p);
+      pagesHtml += `<div class="p"><img src="${hiRes.toDataURL('image/jpeg', 0.98)}"/></div>`;
+    }
+    const w = window.open('', '_blank');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>DiGi HuB Canva Print</title>
+      <style>
+        @page { size: ${canvaPaperMm.w}mm ${canvaPaperMm.h}mm; margin: 0; }
+        body { margin: 0; padding: 0; }
+        .p { width: ${canvaPaperMm.w}mm; height: ${canvaPaperMm.h}mm; page-break-after: always; }
+        .p:last-child { page-break-after: auto; }
+        img { width: 100%; height: 100%; display: block; }
+      </style></head><body>${pagesHtml}</body></html>`);
+    w.document.close();
+    setTimeout(() => w.print(), 500);
+  };
+
+  const _origQuickDownload = window.quickTopDownloadExactPaper;
+  window.quickTopDownloadExactPaper = function() {
+    if (currentTab !== 'canva') return _origQuickDownload();
+    if (!canvaFrames.length) {
+      alert('ആദ്യം ഫോട്ടോയോ PDF-ഓ Canva Studio-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുക.');
+      return;
+    }
+    const q = (document.getElementById('q-range')?.value || 100) / 100;
+    const { jsPDF } = window.jspdf;
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+    const orient = canvaPaperMm.w > canvaPaperMm.h ? 'landscape' : 'portrait';
+    const doc = new jsPDF({ orientation: orient, unit: 'mm', format: [canvaPaperMm.w, canvaPaperMm.h] });
+    for (let p = 0; p < totalPages; p++) {
+      if (p > 0) doc.addPage([canvaPaperMm.w, canvaPaperMm.h], orient);
+      const out = buildCanvaPageHighResCanvas(p);
+      doc.addImage(out.toDataURL('image/jpeg', q), 'JPEG', 0, 0, canvaPaperMm.w, canvaPaperMm.h, undefined, 'FAST');
+    }
+    const fname = getExactPaperTimestampFilename('pdf');
+    doc.save(fname);
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = `Downloaded: ${fname}`;
+  };
+
+  const _origRunExport = window.runExport;
+  window.runExport = function(quickA4) {
+    if (currentTab !== 'canva') return _origRunExport(quickA4);
+    if (!canvaFrames.length) {
+      alert('Add at least one frame in Canva Studio.');
+      closeExportModal();
+      return;
+    }
+    const fmt = quickA4 ? 'pdf' : document.getElementById('exp-format').value;
+    const clr = document.getElementById('color-mode').value.toUpperCase();
+    const q = (document.getElementById('q-range')?.value || 100) / 100;
+    const m = getCanvaUnitMetrics();
+    const perPage = getTargetPerPageCount(m);
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / perPage));
+
+    if (fmt === 'jpg' || fmt === 'png') {
+      const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+      for (let p = 0; p < totalPages; p++) {
+        const hiRes = buildCanvaPageHighResCanvas(p);
+        const a = document.createElement('a');
+        a.href = hiRes.toDataURL(mime, q);
+        a.download = `DiGi_HuB_Canva_P${p + 1}_${canvaPaperMm.label.replace(/\s+/g, '_')}_${clr}.${fmt}`;
+        a.click();
       }
+      closeExportModal();
+      document.getElementById('status-msg').innerText = `Exported ${totalPages} page(s) (${clr})`;
+      return;
     }
 
-    const metrics = getCanvaUnitMetrics();
-    const perPage = (typeof getTargetPerPageCount === 'function') ? getTargetPerPageCount(metrics) : Math.max(1, metrics.maxFit || 1);
-
-    function wirePage(pageEl, slice, pageOffset) {
-      if (!pageEl) return;
-      const getScale = () => (parseFloat(pageEl.style.width) || pageEl.clientWidth || 400) / Math.max(1, canvaPaperMm.w);
-      const slots = Array.from(pageEl.querySelectorAll('.canva-frame-slot'));
-      slots.forEach((slot, i) => {
-        const globalIdx = pageOffset + i;
-        const f = slice[i];
-        if (!f) return;
-        slot.dataset.globalIdx = String(globalIdx);
-        ensureFrameState(f);
-        const inner = slot.querySelector('.canva-photo-inner');
-        const imgEl = inner ? inner.querySelector('img') : null;
-        if (!imgEl) return;
-
-        slot.draggable = false;
-        applyTransform(imgEl, f, getScale());
-        bindInnerPanZoom(inner, imgEl, f, getScale);
-
-        let fitBtn = slot.querySelector('.v98-fit-btn');
-        if (!fitBtn) {
-          fitBtn = document.createElement('button');
-          fitBtn.type = 'button';
-          fitBtn.className = 'v98-pill-btn v98-fit-btn';
-          fitBtn.addEventListener('pointerdown', e => e.stopPropagation());
-          fitBtn.addEventListener('click', e => {
-            e.stopPropagation();
-            ensureFrameState(f);
-            f.fitMode = f.fitMode === 'contain' ? 'cover' : 'contain';
-            selectedCanvaFrameId = f.id;
-            renderCanvaStudio();
-          });
-          slot.appendChild(fitBtn);
-        }
-        fitBtn.textContent = f.fitMode === 'cover' ? 'UNFIT' : 'FIT';
-        fitBtn.classList.toggle('is-cover', f.fitMode === 'cover');
-
-        if (!slot.querySelector('.v98-rst-btn')) {
-          const rstBtn = document.createElement('button');
-          rstBtn.type = 'button';
-          rstBtn.className = 'v98-pill-btn v98-rst-btn';
-          rstBtn.textContent = '↺';
-          rstBtn.title = 'Reset frame';
-          rstBtn.addEventListener('pointerdown', e => e.stopPropagation());
-          rstBtn.addEventListener('click', e => {
-            e.stopPropagation();
-            f.zoom = 1; f.panXMm = 0; f.panYMm = 0; f.fitMode = 'contain';
-            renderCanvaStudio();
-          });
-          slot.appendChild(rstBtn);
-        }
-      });
+    const { jsPDF } = window.jspdf;
+    const orient = canvaPaperMm.w > canvaPaperMm.h ? 'landscape' : 'portrait';
+    const doc = new jsPDF({ orientation: orient, unit: 'mm', format: [canvaPaperMm.w, canvaPaperMm.h] });
+    for (let p = 0; p < totalPages; p++) {
+      if (p > 0) doc.addPage([canvaPaperMm.w, canvaPaperMm.h], orient);
+      const out = buildCanvaPageHighResCanvas(p);
+      doc.addImage(out.toDataURL('image/jpeg', q), 'JPEG', 0, 0, canvaPaperMm.w, canvaPaperMm.h, undefined, 'FAST');
     }
-
-    if (stage && stage.style.display !== 'none') {
-      const offset = ((window.canvaCurrentPage || 1) - 1) * perPage;
-      wirePage(stage, canvaFrames.slice(offset, offset + perPage), offset);
-    }
-    if (stack && stack.style.display !== 'none') {
-      stack.querySelectorAll('.canva-page-block').forEach((block, pIdx) => {
-        const pageEl = block.querySelector('.canva-paper-canvas') || block;
-        const offset = pIdx * perPage;
-        wirePage(pageEl, canvaFrames.slice(offset, offset + perPage), offset);
-      });
-    }
+    doc.save(`DiGi_HuB_Canva_${canvaPaperMm.label.replace(/\s+/g, '_')}_${clr}.pdf`);
+    closeExportModal();
+    document.getElementById('status-msg').innerText = `Exported ${totalPages}-page PDF (${clr})`;
   };
+
+  function initV915() {
+    loadPersistedPapers();
+    pullSyncBundle(false);
+    injectV93Controls();
+    ensureV915Toolbar();
+    if (typeof syncSavedPresetsIntoPaperDropdown === 'function') syncSavedPresetsIntoPaperDropdown();
+    const fitSel = document.getElementById('canva-photo-fit-mode');
+    if (fitSel) fitSel.value = 'contain';
+    setTimeout(() => {
+      if (currentTab === 'canva') window.renderCanvaStudio();
+      else window.v93SyncAlignUI();
+    }, 150);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV915);
+  } else {
+    initV915();
+  }
 })();
 </script>
 
 
-<script id="v99-no-auto-crop-final">
-  (function() {
-    // 1. Force default Fit (No Crop / Full Ratio) on startup
-    window.canvaPhotoFitMode = 'contain';
-    try { canvaPhotoFitMode = 'contain'; } catch(e) {}
+<!-- ========================================================================= -->
+<!-- v9.16 UNIFIED FIX: TAB ISOLATION, AUTO-COUNT (0=AUTO), +/- STEPPER &      -->
+<!-- FULL BUTTON ACTIVE-COLOR & WORKING SYNC                                   -->
+<!-- ========================================================================= -->
+<style id="v916-unified-fix-styles">
+  /* 1. STRICT TAB ISOLATION: Canva Studio elements ONLY visible on Canva tab */
+  body:not([data-active-tab="canva"]) #stage-canva,
+  body:not([data-active-tab="canva"]) #v73-view-control-bar,
+  body:not([data-active-tab="canva"]) #v915-toolbar,
+  body:not([data-active-tab="canva"]) #canva-multi-pages-stack,
+  body:not([data-active-tab="canva"]) #canva-page-nav-bar,
+  body:not([data-active-tab="canva"]) #capacity-warning-banner {
+    display: none !important;
+  }
 
-    function enforceFitDropdown() {
-      const fitSel = document.getElementById('canva-photo-fit-mode');
-      if (fitSel && fitSel.value !== 'cover' && fitSel.value !== 'contain') {
-        fitSel.value = 'contain';
-      }
-      if (fitSel && !fitSel.dataset.v99Bound) {
-        fitSel.value = 'contain';
-        fitSel.dataset.v99Bound = '1';
+  /* 2. Target Count +/- Stepper Row (fits cleanly inside existing layout) */
+  .v916-stepper-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+  }
+  .v916-stepper-btn {
+    min-width: 36px;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(56, 189, 248, 0.55);
+    background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    color: #ffffff;
+    font-size: 1.05rem;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    transition: transform 0.1s ease, filter 0.15s ease;
+    flex-shrink: 0;
+  }
+  .v916-stepper-btn:active {
+    transform: scale(0.94);
+  }
+  .v916-stepper-btn.is-minus {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    border-color: rgba(251, 191, 36, 0.6);
+  }
+  .v916-stepper-wrap input#canva-target-count {
+    flex: 1;
+    min-width: 48px;
+    text-align: center;
+    padding: 8px 4px !important;
+  }
+
+  /* 3. Guaranteed High-Contrast Active Button Colors (Dark & Light Themes) */
+  .v93-white-btn {
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .v93-white-btn.is-active {
+    background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+    color: #ffffff !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55), 0 3px 10px rgba(2, 132, 199, 0.45) !important;
+  }
+  .v93-white-btn.is-active-green {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    color: #ffffff !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.55), 0 3px 10px rgba(16, 185, 129, 0.45) !important;
+  }
+  .v93-white-btn.is-active-amber {
+    background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+    color: #0f172a !important;
+    border-color: #fbbf24 !important;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55) !important;
+  }
+
+  #v68-align-box .mini-btn.v916-al-h-active {
+    background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+    color: #ffffff !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.5) !important;
+  }
+  #v68-align-box .mini-btn.v916-al-v-active {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    color: #ffffff !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.5) !important;
+  }
+  #v80-page-align-box .mini-btn.v916-p-al-active {
+    background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+    color: #0f172a !important;
+    border-color: #fbbf24 !important;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55) !important;
+  }
+</style>
+
+<script id="v916-unified-fix-script">
+(function() {
+  // =========================================================================
+  // 1. STRICT TAB ISOLATION (Canva Studio never leaks into OCR / other tabs)
+  // =========================================================================
+  function syncBodyTabAttr(tabKey) {
+    const tk = tabKey || (typeof currentTab !== 'undefined' ? currentTab : 'scan');
+    document.body.setAttribute('data-active-tab', tk);
+    const stageCanva = document.getElementById('stage-canva');
+    if (stageCanva) {
+      stageCanva.style.setProperty('display', tk === 'canva' ? 'flex' : 'none', 'important');
+    }
+    const banner = document.getElementById('capacity-warning-banner');
+    if (banner && tk !== 'canva') {
+      banner.style.display = 'none';
+    }
+  }
+
+  const _v916PrevSelectTab = window.selectTab;
+  window.selectTab = function(tabKey, btnEl) {
+    syncBodyTabAttr(tabKey);
+    if (typeof _v916PrevSelectTab === 'function') {
+      _v916PrevSelectTab(tabKey, btnEl);
+    }
+    // Re-enforce after legacy handlers run
+    syncBodyTabAttr(tabKey);
+
+    if (tabKey === 'canva') {
+      ensureTargetCountStepper();
+      window.v916SyncAllButtonColors();
+    }
+  };
+
+  // =========================================================================
+  // 2. TARGET COUNT: 0 = AUTO MODE + MINUS / PLUS STEPPER BUTTONS
+  // =========================================================================
+  function getV916PhysMax(m) {
+    const outerMm = (typeof getCanvaOuterMarginMm === 'function') ? getCanvaOuterMarginMm() : 0;
+    const usableW = Math.max(10, canvaPaperMm.w - outerMm * 2);
+    const usableH = Math.max(10, canvaPaperMm.h - outerMm * 2);
+    if (m && m.fUnit === 'AUTO') {
+      return Math.max(1, m.maxFit || 1);
+    }
+    const cols = Math.max(1, Math.floor((usableW + m.gapMm + 0.5) / (m.photoWMm + m.gapMm)));
+    const rows = Math.max(1, Math.floor((usableH + m.gapMm + 0.5) / (m.photoHMm + m.gapMm)));
+    return Math.max(1, cols * rows);
+  }
+
+  function ensureTargetCountStepper() {
+    const tc = document.getElementById('canva-target-count');
+    if (!tc) return;
+    tc.min = '0';
+    tc.placeholder = '0 = AUTO';
+
+    // Update label to clarify 0 = AUTO
+    const fieldBox = tc.closest('.field-box');
+    if (fieldBox) {
+      const lbl = fieldBox.querySelector('label');
+      if (lbl && !lbl.dataset.v916Labeled) {
+        lbl.dataset.v916Labeled = '1';
+        lbl.innerHTML = '<span>Target Count</span><span style="color:#10b981;font-size:0.65rem;">0 = AUTO</span>';
       }
     }
 
-    // 2. Clean CSS rule: default is contain (no crop), cover only when user explicitly selects Unfit
-    const styleEl = document.createElement('style');
-    styleEl.id = 'v99-fit-style';
-    styleEl.textContent = `
-      .canva-photo-inner img { object-fit: contain !important; }
-      .canva-photo-inner.is-unfit-cover img { object-fit: cover !important; }
-    `;
-    document.head.appendChild(styleEl);
+    if (tc.parentElement && tc.parentElement.classList.contains('v916-stepper-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'v916-stepper-wrap';
 
-    // 3. Wrap renderCanvaStudio to always respect selected Fit/Unfit mode cleanly
-    const origRender = window.renderCanvaStudio;
-    if (typeof origRender === 'function') {
-      window.renderCanvaStudio = function() {
-        enforceFitDropdown();
-        const res = origRender.apply(this, arguments);
-        const mode = (document.getElementById('canva-photo-fit-mode')?.value) || window.canvaPhotoFitMode || 'contain';
-        document.querySelectorAll('#stage-canva .canva-photo-inner').forEach(box => {
-          box.classList.toggle('is-unfit-cover', mode === 'cover');
-          const img = box.querySelector('img');
-          if (img) img.style.objectFit = (mode === 'cover') ? 'cover' : 'contain';
-        });
-        return res;
-      };
+    const btnMinus = document.createElement('button');
+    btnMinus.type = 'button';
+    btnMinus.className = 'v916-stepper-btn is-minus';
+    btnMinus.textContent = '−';
+    btnMinus.title = 'Decrease Target Count (0 = AUTO)';
+    btnMinus.onclick = () => {
+      const cur = parseInt(tc.value, 10);
+      const next = isNaN(cur) ? 0 : Math.max(0, cur - 1);
+      tc.value = String(next);
+      window.setCanvaFrameCount(next);
+    };
+
+    const btnPlus = document.createElement('button');
+    btnPlus.type = 'button';
+    btnPlus.className = 'v916-stepper-btn';
+    btnPlus.textContent = '+';
+    btnPlus.title = 'Increase Target Count';
+    btnPlus.onclick = () => {
+      const cur = parseInt(tc.value, 10);
+      const next = isNaN(cur) ? 1 : cur + 1;
+      tc.value = String(next);
+      window.setCanvaFrameCount(next);
+    };
+
+    tc.parentNode.insertBefore(wrap, tc);
+    wrap.appendChild(btnMinus);
+    wrap.appendChild(tc);
+    wrap.appendChild(btnPlus);
+
+    // Replace live input listener cleanly so 0 is accepted immediately
+    if (!tc.dataset.v916InputBound) {
+      tc.dataset.v916InputBound = '1';
+      tc.addEventListener('input', () => {
+        const val = parseInt(tc.value, 10);
+        if (tc.value === '' || val === 0) {
+          window.setCanvaFrameCount(0);
+        } else if (!isNaN(val) && val >= 1) {
+          window.setCanvaFrameCount(val);
+        }
+      });
+    }
+  }
+
+  // Override getTargetPerPageCount: 0 or empty => automatic physical max per page!
+  window.getTargetPerPageCount = function(m) {
+    const tc = document.getElementById('canva-target-count');
+    const raw = tc ? parseInt(tc.value, 10) : 0;
+    const physMax = getV916PhysMax(m);
+    if (!raw || raw <= 0 || isNaN(raw)) {
+      return physMax;
+    }
+    if (m.fUnit !== 'AUTO' && raw > physMax) {
+      return physMax;
+    }
+    return raw;
+  };
+
+  // Override setCanvaFrameCount: allows 0 (AUTO) without forcing 1 and without losing photos
+  window.setCanvaFrameCount = function(desiredCount) {
+    const raw = parseInt(desiredCount, 10);
+    const isAutoZero = isNaN(raw) || raw <= 0;
+    const tc = document.getElementById('canva-target-count');
+    if (tc) tc.value = isAutoZero ? '0' : String(raw);
+
+    const m = getCanvaUnitMetrics();
+    const physMax = getV916PhysMax(m);
+    const perPage = isAutoZero ? physMax : Math.min(raw, m.fUnit === 'AUTO' ? raw : physMax);
+    const hasUploadedPhotos = canvaFrames.some(f => !!f.img || !!f.rawImg);
+
+    if (!hasUploadedPhotos) {
+      if (isAutoZero) {
+        // Keep clean empty sheet or auto-ready state when 0 and no photos uploaded yet
+        canvaFrames = [];
+        selectedCanvaFrameId = null;
+      } else {
+        if (typeof pushCanvaUndoState === 'function') pushCanvaUndoState();
+        while (canvaFrames.length < raw) {
+          canvaFrames.push({
+            id: 'frame_' + Date.now() + '_' + canvaFrames.length + '_' + Math.floor(Math.random() * 10000),
+            wMm: m.photoWMm, hMm: m.photoHMm, xMm: 0, yMm: 0,
+            rawImg: null, img: null,
+            fitMode: (typeof canvaPhotoFitMode !== 'undefined' ? canvaPhotoFitMode : 'contain'),
+            posX: 'center', posY: 'center', panXMm: 0, panYMm: 0, zoom: 1,
+            label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+          });
+        }
+        if (canvaFrames.length > raw) {
+          canvaFrames = canvaFrames.slice(0, raw);
+        }
+        selectedCanvaFrameId = canvaFrames[0]?.id || null;
+      }
     }
 
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', enforceFitDropdown);
+    window.canvaCurrentPage = 1;
+    canvaActivePageView = 1;
+    window.applyCanvaGridAndAlign();
+
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / Math.max(1, perPage)));
+    const st = document.getElementById('status-msg');
+    if (st) {
+      st.innerText = isAutoZero
+        ? `⚡ AUTO MODE: ഒരു പേജിൽ ${perPage} ഫോട്ടോകൾ വീതം (${canvaFrames.length} ഫോട്ടോകൾ • ${totalPages} പേജ്)`
+        : `പേജിൽ ${perPage} ഫോട്ടോകൾ വീതം ക്രമീകരിച്ചു (ആകെ ${canvaFrames.length} • ${totalPages} പേജ്)`;
+    }
+  };
+
+  // Override applyCanvaGridAndAlign: clean 0 = AUTO handling + zero false overflow alerts
+  window.applyCanvaGridAndAlign = function() {
+    const m = getCanvaUnitMetrics();
+    const gapMm = m.gapMm;
+    const outerMm = m.outerMm || 0;
+    const physMax = getV916PhysMax(m);
+    const tc = document.getElementById('canva-target-count');
+    const rawVal = tc ? parseInt(tc.value, 10) : 0;
+    const isAutoZero = isNaN(rawVal) || rawVal <= 0;
+    const perPage = isAutoZero
+      ? physMax
+      : (m.fUnit === 'AUTO' ? rawVal : Math.min(rawVal, physMax));
+
+    if (!isAutoZero && m.fUnit !== 'AUTO' && rawVal > physMax) {
+      const banner = document.getElementById('capacity-warning-banner');
+      if (banner && currentTab === 'canva') {
+        banner.innerHTML = `⚠️ ഈ പേപ്പറിൽ പരമാവധി <b>${physMax}</b> ഫോട്ടോകളേ കൊള്ളുകയുള്ളൂ (${rawVal} എണ്ണം കൊള്ളില്ല)! അധികമുള്ളവ അടുത്ത പേജിലേക്ക് മാറ്റിയിരിക്കുന്നു.`;
+        banner.style.display = 'block';
+        clearTimeout(window.__v81AlertTimer);
+        window.__v81AlertTimer = setTimeout(() => { banner.style.display = 'none'; }, 4500);
+      }
+    }
+
+    const usableW = Math.max(10, canvaPaperMm.w - outerMm * 2);
+    const usableH = Math.max(10, canvaPaperMm.h - outerMm * 2);
+
+    let cols = 1, rows = 1;
+    let photoWMm = m.photoWMm;
+    let photoHMm = m.photoHMm;
+
+    if (m.fUnit === 'AUTO') {
+      const ag = getAutoGridForCount(perPage);
+      cols = ag.cols;
+      rows = ag.rows;
+      photoWMm = Math.max(4, (usableW - Math.max(0, cols - 1) * gapMm) / cols);
+      photoHMm = Math.max(4, (usableH - Math.max(0, rows - 1) * gapMm) / rows);
     } else {
-      enforceFitDropdown();
+      cols = Math.max(1, Math.floor((usableW + gapMm + 0.5) / (photoWMm + gapMm)));
+      rows = Math.max(1, Math.floor((usableH + gapMm + 0.5) / (photoHMm + gapMm)));
     }
-  })();
+
+    const isLandscapePhoto = photoWMm > photoHMm;
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / Math.max(1, perPage)));
+
+    if (canvaFrames.length > 0) {
+      for (let p = 0; p < totalPages; p++) {
+        const slice = canvaFrames.slice(p * perPage, (p + 1) * perPage);
+        const countInPage = slice.length;
+
+        const usedCols = isLandscapePhoto
+          ? Math.min(cols, Math.ceil(countInPage / Math.max(1, rows)))
+          : Math.min(cols, countInPage);
+        const usedRows = isLandscapePhoto
+          ? Math.min(rows, countInPage)
+          : Math.ceil(countInPage / Math.max(1, cols));
+
+        const groupW = usedCols * photoWMm + Math.max(0, usedCols - 1) * gapMm;
+        const groupH = usedRows * photoHMm + Math.max(0, usedRows - 1) * gapMm;
+
+        const ov = (window.canvaPageAlignOverrides && window.canvaPageAlignOverrides[p]) || {};
+        const effH = ov.h || canvaAlignH;
+        const effV = ov.v || canvaAlignV;
+
+        let baseX = outerMm;
+        if (effH === 'center') baseX = outerMm + (usableW - groupW) / 2;
+        else if (effH === 'right') baseX = canvaPaperMm.w - outerMm - groupW;
+
+        let baseY = outerMm;
+        if (effV === 'middle') baseY = outerMm + (usableH - groupH) / 2;
+        else if (effV === 'bottom') baseY = canvaPaperMm.h - outerMm - groupH;
+
+        baseX += canvaOffsetXMm;
+        baseY += canvaOffsetYMm;
+
+        slice.forEach((f, idxInPage) => {
+          f.wMm = photoWMm;
+          f.hMm = photoHMm;
+          f.label = `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`;
+
+          const col = isLandscapePhoto
+            ? Math.floor(idxInPage / Math.max(1, usedRows))
+            : (idxInPage % Math.max(1, usedCols));
+          const row = isLandscapePhoto
+            ? (idxInPage % Math.max(1, usedRows))
+            : Math.floor(idxInPage / Math.max(1, usedCols));
+
+          f.xMm = baseX + col * (f.wMm + gapMm);
+          f.yMm = baseY + row * (f.hMm + gapMm);
+        });
+      }
+    }
+
+    const pill = document.getElementById('canva-capacity-pill');
+    if (pill) {
+      const modeTag = isAutoZero ? 'AUTO' : `${perPage}/പേജ്`;
+      pill.innerText = `ഒരു പേജിൽ പരമാവധി: ${physMax} | മോഡ്: ${modeTag} | ആകെ ഫോട്ടോകൾ: ${canvaFrames.length} | പേജുകൾ: ${totalPages}`;
+    }
+
+    // Refresh Selected Page dropdown in 4C
+    const pSel = document.getElementById('v80-selected-page-select');
+    if (pSel) {
+      const curPIdx = Math.min(Math.max(0, (window.canvaCurrentPage || 1) - 1), totalPages - 1);
+      pSel.innerHTML = '';
+      for (let i = 0; i < totalPages; i++) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.text = `Page ${i + 1}` + (window.canvaPageAlignOverrides && window.canvaPageAlignOverrides[i] ? ' (Custom)' : '');
+        pSel.appendChild(opt);
+      }
+      pSel.value = String(curPIdx);
+    }
+
+    window.renderCanvaStudio();
+  };
+
+  // Override handleCanvaFrameUpload: works seamlessly for 1, 10, 100+ photos when Target Count = 0!
+  const _v916PrevUpload = window.handleCanvaFrameUpload;
+  window.handleCanvaFrameUpload = async function(fileList) {
+    if (!fileList || !fileList.length) return;
+    const files = Array.from(fileList);
+    const collectedImgs = [];
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = `${files.length} ഫയലുകൾ ലോഡ് ചെയ്യുന്നു...`;
+
+    for (const file of files) {
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        try {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const vp = page.getViewport({ scale: 2.2 });
+            const c = document.createElement('canvas');
+            c.width = vp.width;
+            c.height = vp.height;
+            await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            const img = await new Promise((resolve) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.src = c.toDataURL('image/png');
+            });
+            collectedImgs.push(img);
+          }
+        } catch (err) {
+          alert('PDF ലോഡ് ചെയ്യുന്നതിൽ പിശക്: ' + err.message);
+        }
+      } else if (file.type && file.type.startsWith('image/')) {
+        const img = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const im = new Image();
+            im.onload = () => resolve(im);
+            im.onerror = () => resolve(null);
+            im.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+        if (img) collectedImgs.push(img);
+      }
+    }
+
+    if (!collectedImgs.length) return;
+    if (typeof window.pushCanvaUndoState === 'function') window.pushCanvaUndoState();
+    canvaBackupFrames = [];
+
+    const m = getCanvaUnitMetrics();
+    const perPage = window.getTargetPerPageCount(m);
+    const defaultFit = (typeof canvaPhotoFitMode !== 'undefined' && canvaPhotoFitMode === 'cover') ? 'cover' : 'contain';
+
+    if (collectedImgs.length === 1) {
+      const rawImg = collectedImgs[0];
+      canvaRawSharedImg = rawImg;
+      if (!canvaFrames.length) {
+        for (let i = 0; i < perPage; i++) {
+          canvaFrames.push({
+            id: 'frame_' + Date.now() + '_' + i,
+            wMm: m.photoWMm, hMm: m.photoHMm, xMm: 0, yMm: 0,
+            rawImg, img: rawImg,
+            fitMode: defaultFit, posX: 'center', posY: 'center', panXMm: 0, panYMm: 0, zoom: 1,
+            label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+          });
+        }
+      } else {
+        canvaFrames.forEach(f => {
+          f.rawImg = rawImg;
+          f.img = rawImg;
+        });
+      }
+      selectedCanvaFrameId = canvaFrames[0]?.id || null;
+    } else {
+      // Multiple photos (e.g., 11, 50, 100 photos): automatically create exact frames & all needed pages!
+      canvaRawSharedImg = collectedImgs[0];
+      canvaFrames = collectedImgs.map((rawImg, idx) => ({
+        id: 'frame_' + Date.now() + '_' + idx,
+        wMm: m.photoWMm, hMm: m.photoHMm, xMm: 0, yMm: 0,
+        rawImg, img: rawImg,
+        fitMode: defaultFit, posX: 'center', posY: 'center', panXMm: 0, panYMm: 0, zoom: 1,
+        label: `${m.fw}×${m.fh} ${m.fUnit.toUpperCase()}`
+      }));
+      selectedCanvaFrameId = canvaFrames[0]?.id || null;
+    }
+
+    if (window.v915SelectedIds) {
+      window.v915SelectedIds.clear();
+      if (selectedCanvaFrameId) window.v915SelectedIds.add(selectedCanvaFrameId);
+    }
+    window.canvaCurrentPage = 1;
+    canvaActivePageView = 1;
+
+    if (studioSwitches.autoBgEnabled || studioSwitches.faceEnhanceEnabled) {
+      applyPassportStudioPipeline();
+    } else {
+      window.applyCanvaGridAndAlign();
+    }
+
+    const totalPages = Math.max(1, Math.ceil(canvaFrames.length / Math.max(1, perPage)));
+    if (st) {
+      st.innerText = `✅ ആകെ ${canvaFrames.length} ഫോട്ടോകൾ ഓട്ടോമാറ്റിക് ആയി ${totalPages} പേജുകളിലായി (${perPage}/പേജ്) ക്രമീകരിച്ചു!`;
+    }
+  };
+
+  // =========================================================================
+  // 3. COMPLETE BUTTON ACTIVE COLOR SYNC (2B, 4B, 4C & TOP TOOLBAR)
+  // =========================================================================
+  window.v916SyncAllButtonColors = function() {
+    // A. Section 2B: Photo Fit / Side Align / Scope
+    if (typeof window.v93SyncAlignUI === 'function') {
+      window.v93SyncAlignUI();
+    }
+
+    // Also make sure 2B highlights accurately reflect the active photo
+    const activeFrame = canvaFrames.find(f => f.id === selectedCanvaFrameId) || canvaFrames[0];
+    if (activeFrame) {
+      const px = activeFrame.posX || 'center';
+      const py = activeFrame.posY || 'center';
+      const fm = activeFrame.fitMode || 'contain';
+
+      ['left', 'center', 'right'].forEach(k => {
+        const b = document.getElementById('v93-ax-' + k);
+        if (b) b.classList.toggle('is-active-green', px === k);
+      });
+      ['top', 'center', 'bottom'].forEach(k => {
+        const b = document.getElementById('v93-ay-' + k);
+        if (b) b.classList.toggle('is-active-green', py === k);
+      });
+      const fc = document.getElementById('v93-fit-contain');
+      const fv = document.getElementById('v93-fit-cover');
+      if (fc) fc.classList.toggle('is-active', fm === 'contain');
+      if (fv) fv.classList.toggle('is-active', fm === 'cover');
+    }
+
+    // B. Top Quick Toolbar: highlight All FIT / All UNFIT when all frames match
+    const tb = document.getElementById('v915-toolbar');
+    if (tb && canvaFrames.length > 0) {
+      const allContain = canvaFrames.every(f => (f.fitMode || 'contain') === 'contain');
+      const allCover = canvaFrames.every(f => f.fitMode === 'cover');
+      tb.querySelectorAll('button').forEach(btn => {
+        const txt = (btn.textContent || '').trim();
+        if (txt === 'All FIT') btn.classList.toggle('active', allContain);
+        if (txt === 'All UNFIT') btn.classList.toggle('active-amber', allCover);
+      });
+    }
+
+    // C. Section 4B: Page Alignment (All Pages)
+    ['left', 'center', 'right'].forEach(k => {
+      const b = document.getElementById('al-h-' + k);
+      if (b) b.classList.toggle('v916-al-h-active', typeof canvaAlignH !== 'undefined' && canvaAlignH === k);
+    });
+    ['top', 'middle', 'bottom'].forEach(k => {
+      const b = document.getElementById('al-v-' + k);
+      if (b) b.classList.toggle('v916-al-v-active', typeof canvaAlignV !== 'undefined' && canvaAlignV === k);
+    });
+
+    // D. Section 4C: Selected Page Alignment
+    const pSel = document.getElementById('v80-selected-page-select');
+    if (pSel) {
+      const pIdx = parseInt(pSel.value, 10) || 0;
+      const ov = (window.canvaPageAlignOverrides && window.canvaPageAlignOverrides[pIdx]) || {};
+      const effH = ov.h || canvaAlignH;
+      const effV = ov.v || canvaAlignV;
+      ['left', 'center', 'right'].forEach(k => {
+        const b = document.getElementById('v80-al-h-' + k);
+        if (b) b.classList.toggle('v916-p-al-active', effH === k);
+      });
+      ['top', 'middle', 'bottom'].forEach(k => {
+        const b = document.getElementById('v80-al-v-' + k);
+        if (b) b.classList.toggle('v916-p-al-active', effV === k);
+      });
+    }
+  };
+
+  // Sync colors after every render, page step, and alignment click
+  const _v916PrevRender = window.renderCanvaStudio;
+  window.renderCanvaStudio = function() {
+    if (typeof _v916PrevRender === 'function') _v916PrevRender();
+    ensureTargetCountStepper();
+    window.v916SyncAllButtonColors();
+  };
+
+  const _v916PrevStep = window.v75StepPage;
+  window.v75StepPage = function(delta) {
+    if (typeof _v916PrevStep === 'function') _v916PrevStep(delta);
+    const pSel = document.getElementById('v80-selected-page-select');
+    if (pSel && window.canvaCurrentPage) {
+      const targetVal = String(Math.max(0, window.canvaCurrentPage - 1));
+      if (Array.from(pSel.options).some(o => o.value === targetVal)) {
+        pSel.value = targetVal;
+      }
+    }
+    window.v916SyncAllButtonColors();
+  };
+
+  const _v916PrevV80Sync = window.v80SyncSelectedPageUI;
+  window.v80SyncSelectedPageUI = function() {
+    if (typeof _v916PrevV80Sync === 'function') _v916PrevV80Sync();
+    window.v916SyncAllButtonColors();
+  };
+
+  function bootV916() {
+    syncBodyTabAttr(typeof currentTab !== 'undefined' ? currentTab : 'scan');
+    ensureTargetCountStepper();
+    window.v916SyncAllButtonColors();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootV916);
+  } else {
+    bootV916();
+  }
+})();
 </script>
 
 </body>
