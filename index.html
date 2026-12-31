@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>DigiHub — Photo &amp; PDF Editor PRO v9.16</title>
+  <title>DigiHub — Photo &amp; PDF Editor PRO v9.17</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -1733,7 +1733,7 @@
           <span class="tab-icon">🪪</span>
           <div>
             <span class="tab-label">SPECIAL WORK</span>
-            <span class="tab-sub">Driving License (&lt;500KB, 420×525, 256×64)</span>
+            <span class="tab-sub">DL, PAN &amp; Custom Portals (Auto Drive Sync)</span>
           </div>
         </button>
       </div>
@@ -10928,6 +10928,952 @@
     document.addEventListener('DOMContentLoaded', bootV916);
   } else {
     bootV916();
+  }
+})();
+</script>
+
+
+<!-- ========================================================================= -->
+<!-- v9.17 UPGRADE: DYNAMIC SPECIAL WORK PROFILES (DL, PAN & UNLIMITED CUSTOM) -->
+<!-- + MANUAL EDIT/SAVE/CANCEL + HIGH-QUALITY SIZE LOCK + UNIFIED DRIVE SYNC   -->
+<!-- ========================================================================= -->
+<style id="v917-special-sync-styles">
+  .v917-profile-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid #cbd5e1;
+  }
+  .v917-profile-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1.5px solid #94a3b8;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .v917-profile-pill.active {
+    background: linear-gradient(135deg, #0d9488, #0284c7);
+    color: #ffffff;
+    border-color: #38bdf8;
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.35);
+  }
+  .v917-part-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .v917-part-btn {
+    flex: 1;
+    min-width: 110px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.14s ease;
+  }
+  .v917-part-btn.active {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.32);
+  }
+  .v917-spec-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #e2e8f0;
+    border: 1.5px solid #94a3b8;
+  }
+  .v917-spec-grid label {
+    display: block;
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: #1e293b;
+    margin-bottom: 2px;
+    text-transform: uppercase;
+  }
+  .v917-spec-grid input,
+  .v917-spec-grid select {
+    min-height: 36px !important;
+    padding: 5px 8px !important;
+    font-size: 0.8rem !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #94a3b8 !important;
+    border-radius: 8px !important;
+  }
+  .v917-spec-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(2, 132, 199, 0.10);
+    border: 1px solid rgba(2, 132, 199, 0.35);
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #0369a1;
+  }
+  .v917-edit-actions {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .v917-sync-pill {
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    color: #10b981;
+    text-align: center;
+  }
+</style>
+
+<script id="v917-special-sync-engine">
+(function() {
+  const SPECIAL_STORAGE_KEY = 'digihub_special_work_profiles_v1';
+  const DRIVE_URL_KEY = 'digihub_drive_sync_url';
+  const LEGACY_SYNC_URL_KEY = 'digihub_sync_endpoint_v1';
+  const PRESET_KEY = 'digihub_canva_presets_v1';
+  const PAPER_KEY = 'digihub_custom_papers_v1';
+
+  // Migrate legacy sync URL if present
+  try {
+    if (!localStorage.getItem(DRIVE_URL_KEY) && localStorage.getItem(LEGACY_SYNC_URL_KEY)) {
+      localStorage.setItem(DRIVE_URL_KEY, localStorage.getItem(LEGACY_SYNC_URL_KEY));
+    }
+  } catch (e) {}
+
+  function getDefaultSpecialProfiles() {
+    return {
+      driving_license: {
+        id: 'driving_license',
+        name: 'Driving License',
+        builtIn: true,
+        parts: {
+          doc:   { label: 'Document',  w: 0,   h: 0,   dimUnit: 'px', dpi: 300, maxVal: 500, maxUnit: 'KB', fmt: 'pdf', fit: 'contain' },
+          photo: { label: 'Photo',     w: 420, h: 525, dimUnit: 'px', dpi: 300, maxVal: 50,  maxUnit: 'KB', fmt: 'jpg', fit: 'cover' },
+          sign:  { label: 'Signature', w: 256, h: 64,  dimUnit: 'px', dpi: 300, maxVal: 20,  maxUnit: 'KB', fmt: 'jpg', fit: 'contain' }
+        }
+      },
+      pan_card: {
+        id: 'pan_card',
+        name: 'PAN Card',
+        builtIn: true,
+        parts: {
+          doc:   { label: 'Document',  w: 0,   h: 0,   dimUnit: 'px', dpi: 300, maxVal: 300, maxUnit: 'KB', fmt: 'pdf', fit: 'contain' },
+          photo: { label: 'Photo',     w: 213, h: 213, dimUnit: 'px', dpi: 300, maxVal: 50,  maxUnit: 'KB', fmt: 'jpg', fit: 'cover' },
+          sign:  { label: 'Signature', w: 400, h: 200, dimUnit: 'px', dpi: 600, maxVal: 50,  maxUnit: 'KB', fmt: 'jpg', fit: 'contain' }
+        }
+      }
+    };
+  }
+
+  function loadSpecialProfiles() {
+    const defaults = getDefaultSpecialProfiles();
+    try {
+      const raw = JSON.parse(localStorage.getItem(SPECIAL_STORAGE_KEY) || 'null');
+      if (raw && typeof raw === 'object' && Object.keys(raw).length > 0) {
+        // Ensure defaults exist if not deleted, while keeping user edits
+        const merged = { ...raw };
+        if (!merged.driving_license) merged.driving_license = defaults.driving_license;
+        if (!merged.pan_card) merged.pan_card = defaults.pan_card;
+        return merged;
+      }
+    } catch (e) {}
+    return defaults;
+  }
+
+  function saveSpecialProfiles(profiles, triggerCloudSync) {
+    try {
+      localStorage.setItem(SPECIAL_STORAGE_KEY, JSON.stringify(profiles));
+    } catch (e) {}
+    if (triggerCloudSync !== false) {
+      window.v917AutoPushDrive(false);
+    }
+  }
+
+  let specialProfiles = loadSpecialProfiles();
+  let activeProfileId = 'driving_license';
+  let activePartKey = 'doc'; // 'doc' | 'photo' | 'sign'
+  let isEditingPartSpecs = false;
+
+  // Uploaded runtime file store: specialRuntimeFiles[profileId][partKey] = { file, canvases: [Canvas...], name }
+  const specialRuntimeFiles = {};
+
+  function getActiveProfile() {
+    if (!specialProfiles[activeProfileId]) {
+      activeProfileId = Object.keys(specialProfiles)[0] || 'driving_license';
+    }
+    return specialProfiles[activeProfileId];
+  }
+
+  function getPartSpec(profile, partKey) {
+    const fallback = { label: partKey.toUpperCase(), w: 0, h: 0, dimUnit: 'px', dpi: 300, maxVal: 300, maxUnit: 'KB', fmt: 'jpg', fit: 'contain' };
+    if (!profile || !profile.parts || !profile.parts[partKey]) return fallback;
+    return { ...fallback, ...profile.parts[partKey] };
+  }
+
+  function dimToPixels(val, unit, dpi) {
+    const v = parseFloat(val) || 0;
+    if (v <= 0) return 0;
+    const d = parseFloat(dpi) || 300;
+    if (unit === 'in') return Math.max(10, Math.round(v * d));
+    if (unit === 'cm') return Math.max(10, Math.round((v / 2.54) * d));
+    if (unit === 'mm') return Math.max(10, Math.round((v / 25.4) * d));
+    return Math.max(10, Math.round(v));
+  }
+
+  function maxToBytes(val, unit) {
+    const v = Math.max(1, parseFloat(val) || 200);
+    if (unit === 'GB') return v * 1024 * 1024 * 1024;
+    if (unit === 'MB') return v * 1024 * 1024;
+    return v * 1024;
+  }
+
+  function formatSpecBadge(spec) {
+    const dimTxt = (spec.w > 0 && spec.h > 0)
+      ? `${spec.w}×${spec.h} ${spec.dimUnit.toUpperCase()}`
+      : 'Original Size';
+    return `${dimTxt} • < ${spec.maxVal} ${spec.maxUnit} • ${spec.fmt.toUpperCase()}`;
+  }
+
+  function buildTargetCanvasFromRaw(rawCanvas, spec) {
+    const targetW = dimToPixels(spec.w, spec.dimUnit, spec.dpi) || rawCanvas.width;
+    const targetH = dimToPixels(spec.h, spec.dimUnit, spec.dpi) || rawCanvas.height;
+
+    const c = document.createElement('canvas');
+    c.width = targetW;
+    c.height = targetH;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    const fit = spec.fit || 'contain';
+    if (fit === 'stretch' || (spec.w <= 0 && spec.h <= 0)) {
+      ctx.drawImage(rawCanvas, 0, 0, targetW, targetH);
+    } else if (fit === 'cover') {
+      const ratio = Math.max(targetW / rawCanvas.width, targetH / rawCanvas.height);
+      const dw = rawCanvas.width * ratio;
+      const dh = rawCanvas.height * ratio;
+      ctx.drawImage(rawCanvas, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
+    } else {
+      const ratio = Math.min(targetW / rawCanvas.width, targetH / rawCanvas.height);
+      const dw = rawCanvas.width * ratio;
+      const dh = rawCanvas.height * ratio;
+      ctx.drawImage(rawCanvas, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
+    }
+    return c;
+  }
+
+  // High-quality binary search compression strictly under maxBytes
+  function highQualityCompressCanvas(canvas, mimeType, maxBytes) {
+    const safeLimit = Math.max(4 * 1024, Math.floor(maxBytes * 0.98)); // stay safely under exact limit
+    if (typeof compressToMaxBytes === 'function') {
+      return compressToMaxBytes(canvas, mimeType, safeLimit, true);
+    }
+    const url = canvas.toDataURL(mimeType, 0.92);
+    const bytes = Math.ceil((url.length - url.indexOf(',') - 1) * 0.75);
+    return { url, bytes };
+  }
+
+  // =========================================================================
+  // RENDER DYNAMIC SPECIAL WORK UI (STAGE + INSPECTOR TOOLS)
+  // =========================================================================
+  function renderSpecialWorkStage() {
+    const stage = document.getElementById('stage-special');
+    if (!stage) return;
+
+    const prof = getActiveProfile();
+    const spec = getPartSpec(prof, activePartKey);
+    const rt = (specialRuntimeFiles[prof.id] && specialRuntimeFiles[prof.id][activePartKey]) || null;
+
+    // 1. Profile Tabs Bar (Driving License, PAN Card, Custom tabs...)
+    let profButtonsHtml = '';
+    Object.values(specialProfiles).forEach(p => {
+      const isAct = p.id === prof.id;
+      profButtonsHtml += `<button type="button" class="v917-profile-pill ${isAct ? 'active' : ''}" onclick="window.v917SelectProfile('${p.id}')">${p.name}</button>`;
+    });
+
+    // 2. 3-Part Sub-bar (Document / Photo / Signature)
+    const partDefs = [
+      { key: 'doc',   icon: '📄', title: '1. Document' },
+      { key: 'photo', icon: '🖼️', title: '2. Photo' },
+      { key: 'sign',  icon: '✍️', title: '3. Signature' }
+    ];
+    let partBtnsHtml = '';
+    partDefs.forEach(pd => {
+      const ps = getPartSpec(prof, pd.key);
+      const isAct = pd.key === activePartKey;
+      const subDim = (ps.w > 0 && ps.h > 0) ? `${ps.w}×${ps.h}${ps.dimUnit}` : 'Auto';
+      partBtnsHtml += `
+        <button type="button" class="v917-part-btn ${isAct ? 'active' : ''}" onclick="window.v917SelectPart('${pd.key}')">
+          ${pd.icon} ${pd.title}<br>
+          <span style="font-size:0.65rem; opacity:0.9;">${subDim} • &lt;${ps.maxVal}${ps.maxUnit}</span>
+        </button>`;
+    });
+
+    // 3. Edit Panel (only shown when user clicks "✏️ Edit Specs")
+    const editPanelHtml = isEditingPartSpecs ? `
+      <div class="v917-spec-grid" id="v917-edit-grid">
+        <div>
+          <label>Width (0=Auto)</label>
+          <input type="number" id="v917-in-w" step="0.01" min="0" value="${spec.w}" />
+        </div>
+        <div>
+          <label>Height (0=Auto)</label>
+          <input type="number" id="v917-in-h" step="0.01" min="0" value="${spec.h}" />
+        </div>
+        <div>
+          <label>Dim Unit</label>
+          <select id="v917-in-dim-unit">
+            <option value="px" ${spec.dimUnit === 'px' ? 'selected' : ''}>PX</option>
+            <option value="cm" ${spec.dimUnit === 'cm' ? 'selected' : ''}>CM</option>
+            <option value="mm" ${spec.dimUnit === 'mm' ? 'selected' : ''}>MM</option>
+            <option value="in" ${spec.dimUnit === 'in' ? 'selected' : ''}>INCH</option>
+          </select>
+        </div>
+
+        <div>
+          <label>Max File Size</label>
+          <input type="number" id="v917-in-max-val" step="1" min="1" value="${spec.maxVal}" />
+        </div>
+        <div>
+          <label>Size Unit</label>
+          <select id="v917-in-max-unit">
+            <option value="KB" ${spec.maxUnit === 'KB' ? 'selected' : ''}>KB</option>
+            <option value="MB" ${spec.maxUnit === 'MB' ? 'selected' : ''}>MB</option>
+            <option value="GB" ${spec.maxUnit === 'GB' ? 'selected' : ''}>GB</option>
+          </select>
+        </div>
+        <div>
+          <label>Format</label>
+          <select id="v917-in-fmt">
+            <option value="pdf" ${spec.fmt === 'pdf' ? 'selected' : ''}>PDF</option>
+            <option value="jpg" ${spec.fmt === 'jpg' ? 'selected' : ''}>JPG</option>
+            <option value="png" ${spec.fmt === 'png' ? 'selected' : ''}>PNG</option>
+          </select>
+        </div>
+
+        <div>
+          <label>DPI (CM/IN)</label>
+          <select id="v917-in-dpi">
+            <option value="96" ${spec.dpi == 96 ? 'selected' : ''}>96 DPI</option>
+            <option value="150" ${spec.dpi == 150 ? 'selected' : ''}>150 DPI</option>
+            <option value="200" ${spec.dpi == 200 ? 'selected' : ''}>200 DPI</option>
+            <option value="300" ${spec.dpi == 300 ? 'selected' : ''}>300 DPI</option>
+            <option value="600" ${spec.dpi == 600 ? 'selected' : ''}>600 DPI</option>
+          </select>
+        </div>
+        <div style="grid-column: span 2;">
+          <label>Resize Fit Mode</label>
+          <select id="v917-in-fit">
+            <option value="contain" ${spec.fit === 'contain' ? 'selected' : ''}>Fit Inside (No Crop)</option>
+            <option value="cover" ${spec.fit === 'cover' ? 'selected' : ''}>Fill Exact Frame (Crop)</option>
+            <option value="stretch" ${spec.fit === 'stretch' ? 'selected' : ''}>Exact Stretch</option>
+          </select>
+        </div>
+
+        <div class="v917-edit-actions">
+          <button type="button" class="action-btn btn-glow-green" style="min-height:40px; padding:6px 10px; font-size:0.78rem;" onclick="window.v917SavePartSpecs()">💾 SAVE SETTINGS</button>
+          <button type="button" class="action-btn" style="min-height:40px; padding:6px 10px; font-size:0.78rem; background:#475569; color:#fff;" onclick="window.v917CancelEditSpecs()">✕ CANCEL</button>
+        </div>
+      </div>
+    ` : '';
+
+    const acceptAttr = (activePartKey === 'doc') ? 'application/pdf,image/*' : 'image/*';
+    const partTitle = partDefs.find(x => x.key === activePartKey)?.title || activePartKey.toUpperCase();
+
+    stage.innerHTML = `
+      <div class="v917-profile-bar" id="v917-profile-bar">${profButtonsHtml}</div>
+      <div class="v917-part-bar">${partBtnsHtml}</div>
+
+      <div class="dl-card" id="v917-active-card">
+        <div class="dl-card-head">
+          <span>${prof.name.toUpperCase()} — ${partTitle.toUpperCase()}</span>
+          <span class="dl-badge">&lt; ${spec.maxVal} ${spec.maxUnit}</span>
+        </div>
+
+        <div class="v917-spec-summary">
+          <span>📐 ${formatSpecBadge(spec)}</span>
+          <button type="button" class="mini-btn" style="background:${isEditingPartSpecs ? '#f59e0b' : '#0284c7'}; color:#fff; border:none; padding:5px 10px;" onclick="window.v917ToggleEditSpecs()">
+            ${isEditingPartSpecs ? 'Editing...' : '✏️ EDIT / SET SIZE'}
+          </button>
+        </div>
+
+        ${editPanelHtml}
+
+        <div class="dl-preview-box" id="v917-preview-box" style="min-height:140px;">
+          Upload ${partTitle} for ${prof.name}<br>(Saved Specs: ${formatSpecBadge(spec)})
+        </div>
+
+        <input type="file" id="v917-file-input" accept="${acceptAttr}" style="font-size:0.78rem;" onchange="window.v917HandleUpload(this.files)" />
+
+        <div style="display:grid; grid-template-columns:1fr 1.4fr; gap:8px;">
+          <select id="v917-quick-fmt" style="min-height:42px; padding:6px;" onchange="window.v917UpdatePreviewMeta()">
+            <option value="pdf" ${spec.fmt === 'pdf' ? 'selected' : ''}>PDF</option>
+            <option value="jpg" ${spec.fmt === 'jpg' ? 'selected' : ''}>JPG</option>
+            <option value="png" ${spec.fmt === 'png' ? 'selected' : ''}>PNG</option>
+          </select>
+          <button type="button" class="action-btn btn-glow-green" style="min-height:42px; padding:8px 12px; font-size:0.84rem;" onclick="window.v917DownloadActive()">⬇️ DOWNLOAD (&lt; ${spec.maxVal} ${spec.maxUnit})</button>
+        </div>
+
+        <div id="v917-meta-status" style="font-size:0.75rem; font-weight:800; color:#0369a1;">
+          Original Colors • Lossless Quality Lock Active
+        </div>
+      </div>
+    `;
+
+    // Re-render preview if a file is already uploaded for this profile + part
+    if (rt && rt.canvases && rt.canvases.length) {
+      window.v917UpdatePreviewMeta();
+    }
+
+    // Sync inspector panel dropdown too
+    renderSpecialToolsInspector();
+  }
+
+  function renderSpecialToolsInspector() {
+    const toolsSpecial = document.getElementById('tools-special');
+    if (!toolsSpecial) return;
+    const prof = getActiveProfile();
+
+    let optionsHtml = '';
+    Object.values(specialProfiles).forEach(p => {
+      optionsHtml += `<option value="${p.id}" ${p.id === prof.id ? 'selected' : ''}>${p.name}</option>`;
+    });
+
+    const hasDriveUrl = !!(localStorage.getItem(DRIVE_URL_KEY) || '').trim();
+    const driveStatusTxt = hasDriveUrl
+      ? '☁️ Google Drive Sync: Connected (Auto Sync ON)'
+      : '⚠️ Google Drive URL സെറ്റ് ചെയ്തിട്ടില്ല (3D Football 5 സെക്കൻഡ് അമർത്തി URL നൽകുക)';
+
+    toolsSpecial.innerHTML = `
+      <div class="custom-paper-box">
+        <div style="font-size:0.76rem; font-weight:900; color:#14b8a6;">SPECIAL WORK TABS (PROFILES)</div>
+        <div class="field-box">
+          <label>Select Active Tab</label>
+          <select id="v917-profile-select" onchange="window.v917SelectProfile(this.value)">
+            ${optionsHtml}
+          </select>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr auto; gap:8px;">
+          <input type="text" id="v917-new-profile-name" placeholder="New Tab (e.g. Passport, PSC, Voter ID)" />
+          <button type="button" class="action-btn btn-glow-blue" style="padding:10px 14px; min-height:44px;" onclick="window.v917AddProfile()">+ ADD</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button type="button" class="action-btn" style="min-height:40px; font-size:0.76rem;" onclick="window.v917RenameActiveProfile()">✏️ RENAME TAB</button>
+          <button type="button" class="action-btn" style="min-height:40px; font-size:0.76rem; background:rgba(239,68,68,0.2); border-color:#ef4444; color:#fca5a5;" onclick="window.v917DeleteActiveProfile()">🗑️ DELETE TAB</button>
+        </div>
+      </div>
+
+      <div class="custom-paper-box">
+        <div style="font-size:0.76rem; font-weight:900; color:#38bdf8;">GOOGLE DRIVE SYNC &amp; BACKUP</div>
+        <div class="v917-sync-pill" id="v917-drive-status-pill">${driveStatusTxt}</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button type="button" class="action-btn btn-glow-green" style="min-height:42px; font-size:0.76rem;" onclick="window.v917ManualPushDrive()">☁️ SAVE TO DRIVE</button>
+          <button type="button" class="action-btn btn-glow-blue" style="min-height:42px; font-size:0.76rem;" onclick="window.v917ManualPullDrive()">⬇️ LOAD FROM DRIVE</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button type="button" class="action-btn" style="min-height:40px; font-size:0.74rem;" onclick="window.v917ExportProfilesJSON()">⬇️ JSON BACKUP</button>
+          <label class="action-btn" style="cursor:pointer; min-height:40px; font-size:0.74rem;">
+            ⬆️ RESTORE JSON
+            <input type="file" accept=".json" style="display:none;" onchange="window.v917ImportProfilesJSON(this.files)" />
+          </label>
+        </div>
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // SPECIAL WORK ACTIONS (SELECT, ADD, EDIT, SAVE, CANCEL, UPLOAD, DOWNLOAD)
+  // =========================================================================
+  window.v917SelectProfile = function(profId) {
+    if (!specialProfiles[profId]) return;
+    activeProfileId = profId;
+    isEditingPartSpecs = false;
+    renderSpecialWorkStage();
+  };
+
+  window.v917SelectPart = function(partKey) {
+    activePartKey = partKey;
+    isEditingPartSpecs = false;
+    renderSpecialWorkStage();
+  };
+
+  window.v917ToggleEditSpecs = function() {
+    isEditingPartSpecs = !isEditingPartSpecs;
+    renderSpecialWorkStage();
+  };
+
+  window.v917CancelEditSpecs = function() {
+    isEditingPartSpecs = false;
+    renderSpecialWorkStage();
+  };
+
+  window.v917SavePartSpecs = function() {
+    const prof = getActiveProfile();
+    const w = Math.max(0, parseFloat(document.getElementById('v917-in-w')?.value) || 0);
+    const h = Math.max(0, parseFloat(document.getElementById('v917-in-h')?.value) || 0);
+    const dimUnit = document.getElementById('v917-in-dim-unit')?.value || 'px';
+    const maxVal = Math.max(1, parseFloat(document.getElementById('v917-in-max-val')?.value) || 200);
+    const maxUnit = document.getElementById('v917-in-max-unit')?.value || 'KB';
+    const fmt = document.getElementById('v917-in-fmt')?.value || 'jpg';
+    const dpi = parseInt(document.getElementById('v917-in-dpi')?.value, 10) || 300;
+    const fit = document.getElementById('v917-in-fit')?.value || 'contain';
+
+    if (!prof.parts) prof.parts = {};
+    prof.parts[activePartKey] = {
+      label: activePartKey === 'doc' ? 'Document' : activePartKey === 'photo' ? 'Photo' : 'Signature',
+      w, h, dimUnit, dpi, maxVal, maxUnit, fmt, fit
+    };
+    isEditingPartSpecs = false;
+    saveSpecialProfiles(specialProfiles, true);
+    renderSpecialWorkStage();
+
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = `✅ ${prof.name} (${activePartKey.toUpperCase()}) അളവുകൾ സേവ് ചെയ്തു!`;
+  };
+
+  window.v917AddProfile = function() {
+    const inp = document.getElementById('v917-new-profile-name');
+    const name = (inp?.value || '').trim();
+    if (!name) return alert('പുതിയ ടാബിന്റെ പേര് നൽകുക (ഉദാ: Passport, PSC, Ration Card).');
+
+    const id = 'sp_' + Date.now();
+    specialProfiles[id] = {
+      id,
+      name,
+      builtIn: false,
+      parts: {
+        doc:   { label: 'Document',  w: 0,   h: 0,   dimUnit: 'px', dpi: 300, maxVal: 300, maxUnit: 'KB', fmt: 'pdf', fit: 'contain' },
+        photo: { label: 'Photo',     w: 350, h: 450, dimUnit: 'px', dpi: 300, maxVal: 50,  maxUnit: 'KB', fmt: 'jpg', fit: 'cover' },
+        sign:  { label: 'Signature', w: 256, h: 64,  dimUnit: 'px', dpi: 300, maxVal: 20,  maxUnit: 'KB', fmt: 'jpg', fit: 'contain' }
+      }
+    };
+    activeProfileId = id;
+    activePartKey = 'doc';
+    isEditingPartSpecs = true; // Open edit right away so user can type custom dimensions & KB!
+    if (inp) inp.value = '';
+    saveSpecialProfiles(specialProfiles, true);
+    renderSpecialWorkStage();
+
+    const st = document.getElementById('status-msg');
+    if (st) st.innerText = `✅ പുതിയ ടാബ് "${name}" ചേർത്തു — ഇനി അളവുകൾ സെറ്റ് ചെയ്ത് SAVE ചെയ്യാം.`;
+  };
+
+  window.v917RenameActiveProfile = function() {
+    const prof = getActiveProfile();
+    const newName = prompt('ടാബിന്റെ പുതിയ പേര് നൽകുക:', prof.name);
+    if (!newName || !newName.trim()) return;
+    prof.name = newName.trim();
+    saveSpecialProfiles(specialProfiles, true);
+    renderSpecialWorkStage();
+  };
+
+  window.v917DeleteActiveProfile = function() {
+    const prof = getActiveProfile();
+    const keys = Object.keys(specialProfiles);
+    if (keys.length <= 1) {
+      return alert('കുറഞ്ഞത് ഒരു ടാബെങ്കിലും നിലനിർത്തേണ്ടതുണ്ട്.');
+    }
+    if (!confirm(`"${prof.name}" എന്ന ടാബ് ഡിലീറ്റ് ചെയ്യണോ?`)) return;
+    delete specialProfiles[prof.id];
+    activeProfileId = Object.keys(specialProfiles)[0];
+    isEditingPartSpecs = false;
+    saveSpecialProfiles(specialProfiles, true);
+    renderSpecialWorkStage();
+  };
+
+  window.v917HandleUpload = async function(files) {
+    if (!files || !files[0]) return;
+    const file = files[0];
+    const prof = getActiveProfile();
+    const canvases = [];
+
+    const meta = document.getElementById('v917-meta-status');
+    if (meta) meta.innerText = 'ഫയൽ ലോഡ് ചെയ്യുന്നു...';
+
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const vp = page.getViewport({ scale: 1.75 });
+        const c = document.createElement('canvas');
+        c.width = vp.width;
+        c.height = vp.height;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        canvases.push(c);
+      }
+    } else if (file.type && file.type.startsWith('image/')) {
+      const bmp = await createImageBitmap(file);
+      const c = document.createElement('canvas');
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bmp, 0, 0);
+      canvases.push(c);
+    } else {
+      return alert('ദയവായി ശരിയായ Image അല്ലെങ്കിൽ PDF ഫയൽ തിരഞ്ഞെടുക്കുക.');
+    }
+
+    if (!specialRuntimeFiles[prof.id]) specialRuntimeFiles[prof.id] = {};
+    specialRuntimeFiles[prof.id][activePartKey] = { file, canvases, name: file.name };
+    window.v917UpdatePreviewMeta();
+  };
+
+  window.v917UpdatePreviewMeta = function() {
+    const prof = getActiveProfile();
+    const spec = getPartSpec(prof, activePartKey);
+    const rt = specialRuntimeFiles[prof.id] && specialRuntimeFiles[prof.id][activePartKey];
+    if (!rt || !rt.canvases || !rt.canvases.length) return;
+
+    const fmt = document.getElementById('v917-quick-fmt')?.value || spec.fmt;
+    const maxBytes = maxToBytes(spec.maxVal, spec.maxUnit);
+    const sizedFirst = buildTargetCanvasFromRaw(rt.canvases[0], spec);
+
+    const prev = document.getElementById('v917-preview-box');
+    if (prev) {
+      prev.innerHTML = '';
+      const disp = document.createElement('canvas');
+      disp.width = sizedFirst.width;
+      disp.height = sizedFirst.height;
+      disp.getContext('2d').drawImage(sizedFirst, 0, 0);
+      prev.appendChild(disp);
+    }
+
+    const meta = document.getElementById('v917-meta-status');
+    if (!meta) return;
+
+    if (fmt === 'pdf') {
+      if (rt.file && rt.file.type === 'application/pdf' && rt.file.size <= maxBytes && spec.w <= 0 && spec.h <= 0) {
+        meta.innerText = `PDF (${rt.canvases.length} pg) • Original ${(rt.file.size / 1024).toFixed(1)} KB (Already < ${spec.maxVal} ${spec.maxUnit})`;
+        return;
+      }
+      const perPageBytes = Math.max(10 * 1024, Math.floor((maxBytes - 6 * 1024) / rt.canvases.length));
+      const res = highQualityCompressCanvas(sizedFirst, 'image/jpeg', perPageBytes);
+      const estTotalKB = ((res.bytes * rt.canvases.length) / 1024).toFixed(1);
+      meta.innerText = `${sizedFirst.width}×${sizedFirst.height} px • ${rt.canvases.length} pg • Est. ~${estTotalKB} KB (PDF < ${spec.maxVal} ${spec.maxUnit})`;
+    } else {
+      const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+      const res = highQualityCompressCanvas(sizedFirst, mime, maxBytes);
+      meta.innerText = `${sizedFirst.width}×${sizedFirst.height} px • ${(res.bytes / 1024).toFixed(1)} KB (${fmt.toUpperCase()} • Max ${spec.maxVal} ${spec.maxUnit})`;
+    }
+  };
+
+  window.v917DownloadActive = function() {
+    const prof = getActiveProfile();
+    const spec = getPartSpec(prof, activePartKey);
+    const rt = specialRuntimeFiles[prof.id] && specialRuntimeFiles[prof.id][activePartKey];
+    if (!rt || !rt.canvases || !rt.canvases.length) {
+      return alert('ആദ്യം ഒരു ഫയൽ അപ്‌ലോഡ് ചെയ്യുക.');
+    }
+
+    const fmt = document.getElementById('v917-quick-fmt')?.value || spec.fmt;
+    const maxBytes = maxToBytes(spec.maxVal, spec.maxUnit);
+    const slug = `${prof.name}_${spec.label}`.replace(/[^A-Za-z0-9]+/g, '_');
+
+    if (fmt === 'pdf') {
+      // If original PDF is already smaller than maxBytes and no custom dimensions forced, download untouched!
+      if (rt.file && rt.file.type === 'application/pdf' && rt.file.size <= maxBytes && spec.w <= 0 && spec.h <= 0) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(rt.file);
+        a.download = `${slug}_${Math.round(rt.file.size / 1024)}KB.pdf`;
+        a.click();
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const pageCount = rt.canvases.length;
+      const perPageBytes = Math.max(10 * 1024, Math.floor((maxBytes - 8 * 1024) / pageCount));
+      const firstSized = buildTargetCanvasFromRaw(rt.canvases[0], spec);
+      const pdf = new jsPDF({
+        orientation: firstSized.width > firstSized.height ? 'landscape' : 'portrait',
+        unit: 'px',
+        format: [firstSized.width, firstSized.height]
+      });
+
+      let totalBytes = 0;
+      rt.canvases.forEach((rawC, idx) => {
+        const sized = buildTargetCanvasFromRaw(rawC, spec);
+        if (idx > 0) {
+          pdf.addPage([sized.width, sized.height], sized.width > sized.height ? 'landscape' : 'portrait');
+        }
+        const res = highQualityCompressCanvas(sized, 'image/jpeg', perPageBytes);
+        totalBytes += res.bytes;
+        pdf.addImage(res.url, 'JPEG', 0, 0, sized.width, sized.height, undefined, 'FAST');
+      });
+      pdf.save(`${slug}_${Math.round(totalBytes / 1024)}KB.pdf`);
+      return;
+    }
+
+    const sized = buildTargetCanvasFromRaw(rt.canvases[0], spec);
+    const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+    const res = highQualityCompressCanvas(sized, mime, maxBytes);
+    const a = document.createElement('a');
+    a.href = res.url;
+    a.download = `${slug}_${sized.width}x${sized.height}_${(res.bytes / 1024).toFixed(1)}KB.${fmt}`;
+    a.click();
+  };
+
+  // JSON Backup & Restore for Special Work Profiles
+  window.v917ExportProfilesJSON = function() {
+    const blob = new Blob([JSON.stringify(specialProfiles, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'DiGi_HuB_Special_Work_Backup.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  window.v917ImportProfilesJSON = function(files) {
+    if (!files || !files[0]) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (imported && typeof imported === 'object') {
+          specialProfiles = { ...specialProfiles, ...imported };
+          saveSpecialProfiles(specialProfiles, true);
+          renderSpecialWorkStage();
+          alert('Special Work പ്രൊഫൈലുകൾ റീസ്റ്റോർ ചെയ്തു ✅');
+        }
+      } catch (err) {
+        alert('തെറ്റായ JSON ഫയൽ ആണ്.');
+      }
+    };
+    reader.readAsText(files[0]);
+  };
+
+  // =========================================================================
+  // UNIFIED GOOGLE DRIVE 3D FOOTBALL SYNC (PRESETS + PAPERS + SPECIAL WORK)
+  // =========================================================================
+  function getFullCloudPayload() {
+    let presets = {}, papers = {};
+    try { presets = JSON.parse(localStorage.getItem(PRESET_KEY) || '{}'); } catch (e) {}
+    try { papers = JSON.parse(localStorage.getItem(PAPER_KEY) || '{}'); } catch (e) {}
+    return {
+      app: 'DiGi HuB Photo & PDF Editor PRO',
+      version: '9.17',
+      savedAt: new Date().toISOString(),
+      presets,
+      papers,
+      specialWorkProfiles: specialProfiles
+    };
+  }
+
+  function applyCloudPayload(raw) {
+    if (!raw || typeof raw !== 'object') return false;
+    // Support both { payload: {...} } and direct { presets, papers, specialWorkProfiles }
+    const data = (raw.payload && typeof raw.payload === 'object') ? raw.payload : raw;
+    let updated = false;
+
+    if (data.presets && typeof data.presets === 'object') {
+      const existing = JSON.parse(localStorage.getItem(PRESET_KEY) || '{}');
+      localStorage.setItem(PRESET_KEY, JSON.stringify({ ...existing, ...data.presets }));
+      if (typeof refreshCanvaPresetSelect === 'function') refreshCanvaPresetSelect();
+      if (typeof syncSavedPresetsIntoPaperDropdown === 'function') syncSavedPresetsIntoPaperDropdown();
+      updated = true;
+    }
+
+    if (data.papers && typeof data.papers === 'object') {
+      const existing = JSON.parse(localStorage.getItem(PAPER_KEY) || '{}');
+      const mergedPapers = { ...existing, ...data.papers };
+      localStorage.setItem(PAPER_KEY, JSON.stringify(mergedPapers));
+      if (typeof paperCatalog !== 'undefined') {
+        const sel = document.getElementById('size-mode');
+        Object.keys(mergedPapers).forEach(k => {
+          const p = mergedPapers[k];
+          if (!p || !p.wMm || !p.hMm) return;
+          paperCatalog[k] = p;
+          if (sel && !Array.from(sel.options).some(o => o.value === k)) {
+            const opt = document.createElement('option');
+            opt.value = k;
+            opt.text = p.label;
+            sel.appendChild(opt);
+          }
+        });
+        if (typeof syncExportPaperOptions === 'function') syncExportPaperOptions();
+      }
+      updated = true;
+    }
+
+    if (data.specialWorkProfiles && typeof data.specialWorkProfiles === 'object') {
+      specialProfiles = { ...getDefaultSpecialProfiles(), ...data.specialWorkProfiles };
+      saveSpecialProfiles(specialProfiles, false);
+      renderSpecialWorkStage();
+      updated = true;
+    }
+
+    return updated;
+  }
+
+  // Override v87SyncSave to sync EVERYTHING (Presets + Papers + Special Work Tabs)
+  window.v87SyncSave = async function(silent) {
+    const inp = document.getElementById('v87-script-url');
+    const url = ((inp && inp.value) || localStorage.getItem(DRIVE_URL_KEY) || '').trim();
+    const log = document.getElementById('v87-sync-log');
+    const pill = document.getElementById('v917-drive-status-pill');
+
+    if (!url) {
+      if (!silent && log) log.textContent = 'ആദ്യം Web App URL നൽകി സേവ് ചെയ്യുക.';
+      if (!silent && pill) pill.textContent = '⚠️ ആദ്യം 3D Football 5 സെക്കൻഡ് അമർത്തി Web App URL സേവ് ചെയ്യുക.';
+      return false;
+    }
+
+    localStorage.setItem(DRIVE_URL_KEY, url);
+    localStorage.setItem(LEGACY_SYNC_URL_KEY, url);
+
+    const payload = getFullCloudPayload();
+    if (typeof window.v87SetSyncState === 'function') window.v87SetSyncState(true);
+    if (!silent && log) log.textContent = 'Google Drive-ലേക്ക് ബാക്കപ്പ് അപ്‌ലോഡ് ചെയ്യുന്നു...';
+    if (pill) pill.textContent = '☁️ Google Drive-ലേക്ക് സിങ്ക് ചെയ്യുന്നു...';
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save', payload })
+      });
+      const text = await res.text();
+      if (typeof window.v87SetSyncState === 'function') window.v87SetSyncState(false);
+
+      const spCount = Object.keys(specialProfiles).length;
+      const msg = `✅ Drive Sync വിജയിച്ചു (${spCount} Special Tabs, Presets & Papers)`;
+      if (log) log.textContent = msg;
+      if (pill) pill.textContent = msg;
+      const st = document.getElementById('status-msg');
+      if (st && !silent) st.innerText = msg;
+      return true;
+    } catch (err) {
+      if (typeof window.v87SetSyncState === 'function') window.v87SetSyncState(false);
+      const errMsg = '❌ Drive Sync പിശക്: ' + err.message;
+      if (!silent && log) log.textContent = errMsg;
+      if (pill) pill.textContent = errMsg;
+      return false;
+    }
+  };
+
+  // Override v87SyncLoad to restore EVERYTHING across PC & Mobile
+  window.v87SyncLoad = async function(silent) {
+    const inp = document.getElementById('v87-script-url');
+    const url = ((inp && inp.value) || localStorage.getItem(DRIVE_URL_KEY) || '').trim();
+    const log = document.getElementById('v87-sync-log');
+    const pill = document.getElementById('v917-drive-status-pill');
+
+    if (!url) {
+      if (!silent && log) log.textContent = 'ആദ്യം Web App URL നൽകി സേവ് ചെയ്യുക.';
+      if (!silent && pill) pill.textContent = '⚠️ ആദ്യം 3D Football 5 സെക്കൻഡ് അമർത്തി Web App URL സേവ് ചെയ്യുക.';
+      return false;
+    }
+
+    localStorage.setItem(DRIVE_URL_KEY, url);
+    localStorage.setItem(LEGACY_SYNC_URL_KEY, url);
+
+    if (typeof window.v87SetSyncState === 'function') window.v87SetSyncState(true);
+    if (!silent && log) log.textContent = 'Google Drive-ൽ നിന്ന് ഡാറ്റ ലോഡ് ചെയ്യുന്നു...';
+    if (pill) pill.textContent = '⬇️ Google Drive-ൽ നിന്ന് ലോഡ് ചെയ്യുന്നു...';
+
+    try {
+      const sep = url.includes('?') ? '&' : '?';
+      const res = await fetch(url + sep + 't=' + Date.now(), { method: 'GET' });
+      const text = await res.text();
+      const parsed = JSON.parse(text || '{}');
+      const ok = applyCloudPayload(parsed);
+      if (typeof window.v87SetSyncState === 'function') window.v87SetSyncState(false);
+
+      const spCount = Object.keys(specialProfiles).length;
+      const msg = ok
+        ? `✅ Drive-ൽ നിന്ന് ലോഡ് ചെയ്തു (${spCount} Special Tabs, Presets & Papers)`
+        : 'ℹ️ Drive-ൽ പുതിയ ഡാറ്റയൊന്നുമില്ല — നിലവിലെ സെറ്റിംഗ്സ് തുടരുന്നു.';
+      if (log) log.textContent = msg;
+      if (pill) pill.textContent = msg;
+      const st = document.getElementById('status-msg');
+      if (st && !silent) st.innerText = msg;
+      return ok;
+    } catch (err) {
+      if (typeof window.v87SetSyncState === 'function') window.v87SetSyncState(false);
+      const errMsg = '❌ Drive Load പിശക്: ' + err.message;
+      if (!silent && log) log.textContent = errMsg;
+      if (pill) pill.textContent = errMsg;
+      return false;
+    }
+  };
+
+  window.v917AutoPushDrive = function(showAlert) {
+    const url = (localStorage.getItem(DRIVE_URL_KEY) || '').trim();
+    if (!url) return;
+    window.v87SyncSave(!showAlert);
+  };
+
+  window.v917ManualPushDrive = function() { window.v87SyncSave(false); };
+  window.v917ManualPullDrive = function() { window.v87SyncLoad(false); };
+
+  // Keep v915 digiHubSync bridged to the unified v87 Drive sync
+  window.digiHubSync = {
+    push: (show) => window.v87SyncSave(!show),
+    pull: (show) => window.v87SyncLoad(!show),
+    setUrl: (u) => {
+      const clean = (u || '').trim();
+      localStorage.setItem(DRIVE_URL_KEY, clean);
+      localStorage.setItem(LEGACY_SYNC_URL_KEY, clean);
+    }
+  };
+
+  // Hook selectTab so Special Work always renders freshly
+  const _v917PrevSelectTab = window.selectTab;
+  window.selectTab = function(tabKey, btnEl) {
+    if (typeof _v917PrevSelectTab === 'function') _v917PrevSelectTab(tabKey, btnEl);
+    if (tabKey === 'special') {
+      renderSpecialWorkStage();
+    }
+  };
+
+  // Boot: render Special Work + auto-load from Google Drive if URL is saved
+  function bootV917() {
+    renderSpecialWorkStage();
+    const url = (localStorage.getItem(DRIVE_URL_KEY) || '').trim();
+    if (url) {
+      setTimeout(() => { window.v87SyncLoad(true); }, 600);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootV917);
+  } else {
+    bootV917();
   }
 })();
 </script>

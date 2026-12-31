@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digi-photo-pdf-editor-v9-16-fixed';
+const CACHE_NAME = 'digi-photo-pdf-editor-v9-17-fixed';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
